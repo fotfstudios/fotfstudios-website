@@ -19,14 +19,18 @@ import { createProgramAction, lookupTrialCreditAction } from "../actions";
 export function NuevoProgramaDialog({
   prices,
   lead,
+  prefill,
   trigger,
 }: {
   prices: { duo: number; individual: number };
   lead?: { id: string; name: string; email: string; phone: string; plan: string } | null;
+  /** Pre-llenado sin solicitud (p. ej. desde una prueba): nunca emite `leadId`. */
+  prefill?: { name: string; email: string; plan?: string } | null;
   trigger?: { label: string; variant?: "primary" | "secondary" | "ghost"; size?: "sm" | "md" };
 }) {
+  const source = lead ?? prefill ?? null;
   const [open, setOpen] = useState(false);
-  const [plan, setPlan] = useState<CoursePlan>(lead?.plan === "duo" ? "duo" : "individual");
+  const [plan, setPlan] = useState<CoursePlan>(source?.plan === "duo" ? "duo" : "individual");
   const [credit, setCredit] = useState<{ id: string; amountClp: number } | null>(null);
   /** Ficha que ya existe con este email: se usa tal cual (la DB nunca la renombra). */
   const [ficha, setFicha] = useState<{ name: string | null; phone: string | null } | null>(null);
@@ -70,14 +74,14 @@ export function NuevoProgramaDialog({
           setOpen(true);
           // Desde una solicitud el email ya viene puesto y nadie sale del campo: sin esto
           // el crédito de la prueba no se buscaba y el descuento se perdía en silencio.
-          if (lead?.email) void buscarCredito(lead.email);
+          if (source?.email) void buscarCredito(source.email);
         }}
       >
         {trigger?.label ?? "Nuevo programa"}
       </Button>
 
       {open && (
-        <Dialog title={lead ? `Inscribir a ${lead.name}` : "Nuevo programa"} onClose={() => setOpen(false)}>
+        <Dialog title={source ? `Inscribir a ${source.name}` : "Nuevo programa"} onClose={() => setOpen(false)}>
           <ActionForm
             action={createProgramAction}
             success="Programa creado. Agenda sus sesiones desde la ficha."
@@ -95,7 +99,7 @@ export function NuevoProgramaDialog({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nombre">
-                <Input name="name1" required maxLength={80} defaultValue={lead?.name ?? ""} />
+                <Input name="name1" required maxLength={80} defaultValue={source?.name ?? ""} />
               </Field>
               <Field label="Email">
                 <Input
@@ -103,7 +107,7 @@ export function NuevoProgramaDialog({
                   type="email"
                   required
                   maxLength={120}
-                  defaultValue={lead?.email ?? ""}
+                  defaultValue={source?.email ?? ""}
                   onBlur={(e) => buscarCredito(e.target.value, e.currentTarget.form)}
                 />
               </Field>

@@ -139,7 +139,7 @@ export default async function CursoPage() {
             aplica solo al inscribir a esa misma persona, y puedes extenderlo.
           </p>
           {pruebas.length > 0 ? (
-            <TrialsTable rows={pruebas} />
+            <TrialsTable rows={pruebas} prices={PRECIOS} />
           ) : (
             <EmptyState size="compact" title="Sin pruebas todavía" hint="Las pruebas pagadas aparecen acá con su crédito." />
           )}

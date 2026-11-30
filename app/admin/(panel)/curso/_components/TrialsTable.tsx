@@ -1,10 +1,18 @@
+"use client";
+
 import Link from "next/link";
 import { fmtDate, fmtDateTime } from "@/components/admin/format";
 import { DataTable, Td, Th, Tr } from "@/components/admin/ui/DataTable";
 import type { TrialCreditRow } from "@/src/application/ports/course";
-import { canExtendCredit, trialCreditState, type TrialCreditState } from "@/src/domain/course/credit";
+import {
+  canEnrollFromTrialCredit,
+  canExtendCredit,
+  trialCreditState,
+  type TrialCreditState,
+} from "@/src/domain/course/credit";
 import { formatCLP } from "@/src/domain/money/money";
 import { ExtenderCreditoDialog } from "./ExtenderCreditoDialog";
+import { NuevoProgramaDialog } from "./NuevoProgramaDialog";
 
 const STATE_CLS: Record<TrialCreditState, string> = {
   vigente: "text-gold",
@@ -17,7 +25,15 @@ const STATE_CLS: Record<TrialCreditState, string> = {
  * Las pruebas recientes y su crédito para inscribirse. El crédito nace solo al pagarse
  * la prueba (vence 7 días después de la sesión); el dueño puede extenderlo caso a caso.
  */
-export function TrialsTable({ rows, now = new Date() }: { rows: TrialCreditRow[]; now?: Date }) {
+export function TrialsTable({
+  rows,
+  prices,
+  now = new Date(),
+}: {
+  rows: TrialCreditRow[];
+  prices: { duo: number; individual: number };
+  now?: Date;
+}) {
   return (
     <DataTable
       minWidthClassName="min-w-[40rem]"
@@ -63,14 +79,23 @@ export function TrialsTable({ rows, now = new Date() }: { rows: TrialCreditRow[]
               </div>
             </Td>
             <Td right>
-              {canExtendCredit(state) && (
-                <ExtenderCreditoDialog
-                  creditId={r.creditId}
-                  label={r.name ?? r.email}
-                  amountClp={r.amountClp}
-                  expiresAt={r.expiresAt}
-                />
-              )}
+              <div className="flex justify-end gap-2">
+                {canEnrollFromTrialCredit(state) && (
+                  <NuevoProgramaDialog
+                    prices={prices}
+                    prefill={{ name: r.name ?? r.email, email: r.email }}
+                    trigger={{ label: "Inscribir", variant: "secondary", size: "sm" }}
+                  />
+                )}
+                {canExtendCredit(state) && (
+                  <ExtenderCreditoDialog
+                    creditId={r.creditId}
+                    label={r.name ?? r.email}
+                    amountClp={r.amountClp}
+                    expiresAt={r.expiresAt}
+                  />
+                )}
+              </div>
             </Td>
           </Tr>
         );
