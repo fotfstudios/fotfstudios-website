@@ -28,11 +28,12 @@ const STATE_CLS: Record<TrialCreditState, string> = {
 export function TrialsTable({
   rows,
   prices,
-  now = new Date(),
+  nowMs,
 }: {
   rows: TrialCreditRow[];
   prices: { duo: number; individual: number };
-  now?: Date;
+  /** Calculado una sola vez en el servidor: evita desajustes de hidratación. */
+  nowMs: number;
 }) {
   return (
     <DataTable
@@ -47,7 +48,7 @@ export function TrialsTable({
       }
     >
       {rows.map((r) => {
-        const state = trialCreditState(r, now);
+        const state = trialCreditState(r, new Date(nowMs));
         return (
           <Tr key={r.creditId}>
             <Td className="whitespace-nowrap">

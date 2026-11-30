@@ -29,6 +29,11 @@ export const metadata = { title: "Curso — Admin", robots: { index: false } };
  * los programas con alumnos vivos; cada fila abre la ficha, donde se agendan y
  * mueven sus sesiones.
  */
+/** Una sola lectura del reloj en el servidor para toda la tabla (sin desajustes de hidratación). */
+function serverNowMs() {
+  return Date.now();
+}
+
 export default async function CursoPage() {
   await requirePermission("course.manage");
 
@@ -139,7 +144,7 @@ export default async function CursoPage() {
             aplica solo al inscribir a esa misma persona, y puedes extenderlo.
           </p>
           {pruebas.length > 0 ? (
-            <TrialsTable rows={pruebas} prices={PRECIOS} />
+            <TrialsTable rows={pruebas} prices={PRECIOS} nowMs={serverNowMs()} />
           ) : (
             <EmptyState size="compact" title="Sin pruebas todavía" hint="Las pruebas pagadas aparecen acá con su crédito." />
           )}

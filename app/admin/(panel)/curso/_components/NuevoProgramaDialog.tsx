@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActionForm } from "@/components/admin/ui/ActionForm";
 import { Button } from "@/components/admin/ui/Button";
 import { Dialog } from "@/components/admin/ui/Dialog";
@@ -34,6 +34,21 @@ export function NuevoProgramaDialog({
   const [credit, setCredit] = useState<{ id: string; amountClp: number } | null>(null);
   /** Ficha que ya existe con este email: se usa tal cual (la DB nunca la renombra). */
   const [ficha, setFicha] = useState<{ name: string | null; phone: string | null } | null>(null);
+
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // La ficha llega async: puede llegar antes o después de que el formulario esté montado.
+  // Este efecto corre con ambos cambios y rellena solo campos vacíos (idempotente).
+  useEffect(() => {
+    const root = bodyRef.current;
+    if (!open || !root || !ficha) return;
+    const fill = (field: string, value: string | null) => {
+      const el = root.querySelector<HTMLInputElement>(`input[name="${field}"]`);
+      if (el && !el.value.trim() && value) el.value = value;
+    };
+    fill("name1", ficha.name);
+    fill("phone1", ficha.phone);
+  }, [open, ficha]);
 
   const people = plan === "duo" ? 2 : 1;
   const bruto = (plan === "duo" ? prices.duo : prices.individual) * people;
@@ -82,6 +97,7 @@ export function NuevoProgramaDialog({
 
       {open && (
         <Dialog title={source ? `Inscribir a ${source.name}` : "Nuevo programa"} onClose={() => setOpen(false)}>
+          <div ref={bodyRef}>
           <ActionForm
             action={createProgramAction}
             success="Programa creado. Agenda sus sesiones desde la ficha."
@@ -166,6 +182,7 @@ export function NuevoProgramaDialog({
               </SubmitButton>
             </div>
           </ActionForm>
+          </div>
         </Dialog>
       )}
     </>
