@@ -24,6 +24,11 @@ import { PRECIOS } from "@/lib/curso-content";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Curso — Admin", robots: { index: false } };
 
+/** Una sola lectura del reloj en el servidor para toda la tabla (sin desajustes de hidratación). */
+function serverNowMs() {
+  return Date.now();
+}
+
 /**
  * El curso 1:1: un programa por pedido (una persona, o un dúo). La lista muestra
  * los programas con alumnos vivos; cada fila abre la ficha, donde se agendan y
@@ -139,7 +144,7 @@ export default async function CursoPage() {
             aplica solo al inscribir a esa misma persona, y puedes extenderlo.
           </p>
           {pruebas.length > 0 ? (
-            <TrialsTable rows={pruebas} />
+            <TrialsTable rows={pruebas} prices={PRECIOS} nowMs={serverNowMs()} />
           ) : (
             <EmptyState size="compact" title="Sin pruebas todavía" hint="Las pruebas pagadas aparecen acá con su crédito." />
           )}

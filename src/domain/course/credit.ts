@@ -33,6 +33,9 @@ export function trialCreditState(
 /** ¿Se puede extender? Lo vigente y lo vencido (decisión del dueño, caso a caso). */
 export const canExtendCredit = (state: TrialCreditState): boolean => state === "vigente" || state === "vencido";
 
+// Hoy igual que canExtendCredit, pero intención distinta (ofrecer inscribir); cambiar una no debe arrastrar la otra.
+export const canEnrollFromTrialCredit = (state: TrialCreditState): boolean => state === "vigente" || state === "vencido";
+
 /**
  * Horizonte máximo para fijar a mano el vencimiento de un crédito (guarda anti-dedazo).
  * El "Extender 7 días" apila una semana; fijar una fecha retiene el crédito hasta ese día

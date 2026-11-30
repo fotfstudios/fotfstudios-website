@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActionForm } from "@/components/admin/ui/ActionForm";
 import { Button } from "@/components/admin/ui/Button";
 import { Dialog } from "@/components/admin/ui/Dialog";
@@ -19,17 +19,36 @@ import { createProgramAction, lookupTrialCreditAction } from "../actions";
 export function NuevoProgramaDialog({
   prices,
   lead,
+  prefill,
   trigger,
 }: {
   prices: { duo: number; individual: number };
   lead?: { id: string; name: string; email: string; phone: string; plan: string } | null;
+  /** Pre-llenado sin solicitud (p. ej. desde una prueba): nunca emite `leadId`. */
+  prefill?: { name: string; email: string; plan?: string } | null;
   trigger?: { label: string; variant?: "primary" | "secondary" | "ghost"; size?: "sm" | "md" };
 }) {
+  const source = lead ?? prefill ?? null;
   const [open, setOpen] = useState(false);
-  const [plan, setPlan] = useState<CoursePlan>(lead?.plan === "duo" ? "duo" : "individual");
+  const [plan, setPlan] = useState<CoursePlan>(source?.plan === "duo" ? "duo" : "individual");
   const [credit, setCredit] = useState<{ id: string; amountClp: number } | null>(null);
   /** Ficha que ya existe con este email: se usa tal cual (la DB nunca la renombra). */
   const [ficha, setFicha] = useState<{ name: string | null; phone: string | null } | null>(null);
+
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // La ficha llega async: puede llegar antes o después de que el formulario esté montado.
+  // Este efecto corre con ambos cambios y rellena solo campos vacíos (idempotente).
+  useEffect(() => {
+    const root = bodyRef.current;
+    if (!open || !root || !ficha) return;
+    const fill = (field: string, value: string | null) => {
+      const el = root.querySelector<HTMLInputElement>(`input[name="${field}"]`);
+      if (el && !el.value.trim() && value) el.value = value;
+    };
+    fill("name1", ficha.name);
+    fill("phone1", ficha.phone);
+  }, [open, ficha]);
 
   const people = plan === "duo" ? 2 : 1;
   const bruto = (plan === "duo" ? prices.duo : prices.individual) * people;
@@ -70,98 +89,100 @@ export function NuevoProgramaDialog({
           setOpen(true);
           // Desde una solicitud el email ya viene puesto y nadie sale del campo: sin esto
           // el crédito de la prueba no se buscaba y el descuento se perdía en silencio.
-          if (lead?.email) void buscarCredito(lead.email);
+          if (source?.email) void buscarCredito(source.email);
         }}
       >
         {trigger?.label ?? "Nuevo programa"}
       </Button>
 
       {open && (
-        <Dialog title={lead ? `Inscribir a ${lead.name}` : "Nuevo programa"} onClose={() => setOpen(false)}>
-          <ActionForm
-            action={createProgramAction}
-            success="Programa creado. Agenda sus sesiones desde la ficha."
-            onDone={() => setOpen(false)}
-            className="flex flex-col gap-5"
-          >
-            {lead && <input type="hidden" name="leadId" value={lead.id} />}
+        <Dialog title={source ? `Inscribir a ${source.name}` : "Nuevo programa"} onClose={() => setOpen(false)}>
+          <div ref={bodyRef}>
+            <ActionForm
+              action={createProgramAction}
+              success="Programa creado. Agenda sus sesiones desde la ficha."
+              onDone={() => setOpen(false)}
+              className="flex flex-col gap-5"
+            >
+              {lead && <input type="hidden" name="leadId" value={lead.id} />}
 
-            <Field label="Formato">
-              <Select name="plan" value={plan} onChange={(e) => setPlan(e.target.value as CoursePlan)}>
-                <option value="individual">Individual · 1 persona</option>
-                <option value="duo">En dúo · 2 personas (precio por persona)</option>
-              </Select>
-            </Field>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Nombre">
-                <Input name="name1" required maxLength={80} defaultValue={lead?.name ?? ""} />
+              <Field label="Formato">
+                <Select name="plan" value={plan} onChange={(e) => setPlan(e.target.value as CoursePlan)}>
+                  <option value="individual">Individual · 1 persona</option>
+                  <option value="duo">En dúo · 2 personas (precio por persona)</option>
+                </Select>
               </Field>
-              <Field label="Email">
-                <Input
-                  name="email1"
-                  type="email"
-                  required
-                  maxLength={120}
-                  defaultValue={lead?.email ?? ""}
-                  onBlur={(e) => buscarCredito(e.target.value, e.currentTarget.form)}
-                />
-              </Field>
-            </div>
-            <Field label="WhatsApp" hint="Opcional.">
-              <Input name="phone1" maxLength={40} defaultValue={lead?.phone ?? ""} />
-            </Field>
-            {ficha && (
-              <p className="label-sm text-bone-quiet">
-                Ya es cliente{ficha.name ? `: ${ficha.name}` : ""}. La inscripción usa su ficha y no la renombra.
-              </p>
-            )}
 
-            {plan === "duo" && (
-              <>
-                <p className="label-sm text-bone-quiet">La segunda persona del dúo</p>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Nombre">
-                    <Input name="name2" required maxLength={80} />
-                  </Field>
-                  <Field label="Email">
-                    <Input name="email2" type="email" required maxLength={120} />
-                  </Field>
-                </div>
-                <Field label="WhatsApp" hint="Opcional.">
-                  <Input name="phone2" maxLength={40} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Nombre">
+                  <Input name="name1" required maxLength={80} defaultValue={source?.name ?? ""} />
                 </Field>
-              </>
-            )}
-
-            <Field label="Instructor" hint="Opcional. Texto libre; se copia a cada sesión al agendar.">
-              <Input name="instructor" maxLength={60} />
-            </Field>
-
-            <Field label="Notas" hint="Opcional.">
-              <Textarea name="notes" maxLength={500} rows={2} />
-            </Field>
-
-            {credit && (
-              <>
-                <input type="hidden" name="creditId" value={credit.id} />
-                <p className="label-sm text-gold">
-                  Tiene crédito de sesión de prueba: −{formatCLP(descuento)}
+                <Field label="Email">
+                  <Input
+                    name="email1"
+                    type="email"
+                    required
+                    maxLength={120}
+                    defaultValue={source?.email ?? ""}
+                    onBlur={(e) => buscarCredito(e.target.value, e.currentTarget.form)}
+                  />
+                </Field>
+              </div>
+              <Field label="WhatsApp" hint="Opcional.">
+                <Input name="phone1" maxLength={40} defaultValue={lead?.phone ?? ""} />
+              </Field>
+              {ficha && (
+                <p className="label-sm text-bone-quiet">
+                  Ya es cliente{ficha.name ? `: ${ficha.name}` : ""}. La inscripción usa su ficha y no la renombra.
                 </p>
-              </>
-            )}
-            <p className="label-sm text-bone-quiet">
-              Total del pedido: <span className="text-gold">{formatCLP(total)}</span>
-              {descuento > 0 && <span className="ml-2 text-bone-quiet">(de {formatCLP(bruto)})</span>} · queda
-              pendiente de pago.
-            </p>
+              )}
 
-            <div>
-              <SubmitButton icon="add" pendingLabel="Creando…">
-                Crear programa
-              </SubmitButton>
-            </div>
-          </ActionForm>
+              {plan === "duo" && (
+                <>
+                  <p className="label-sm text-bone-quiet">La segunda persona del dúo</p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Nombre">
+                      <Input name="name2" required maxLength={80} />
+                    </Field>
+                    <Field label="Email">
+                      <Input name="email2" type="email" required maxLength={120} />
+                    </Field>
+                  </div>
+                  <Field label="WhatsApp" hint="Opcional.">
+                    <Input name="phone2" maxLength={40} />
+                  </Field>
+                </>
+              )}
+
+              <Field label="Instructor" hint="Opcional. Texto libre; se copia a cada sesión al agendar.">
+                <Input name="instructor" maxLength={60} />
+              </Field>
+
+              <Field label="Notas" hint="Opcional.">
+                <Textarea name="notes" maxLength={500} rows={2} />
+              </Field>
+
+              {credit && (
+                <>
+                  <input type="hidden" name="creditId" value={credit.id} />
+                  <p className="label-sm text-gold">
+                    Tiene crédito de sesión de prueba: −{formatCLP(descuento)}
+                  </p>
+                </>
+              )}
+              <p className="label-sm text-bone-quiet">
+                Total del pedido: <span className="text-gold">{formatCLP(total)}</span>
+                {descuento > 0 && <span className="ml-2 text-bone-quiet">(de {formatCLP(bruto)})</span>} · queda
+                pendiente de pago.
+              </p>
+
+              <div>
+                <SubmitButton icon="add" pendingLabel="Creando…">
+                  Crear programa
+                </SubmitButton>
+              </div>
+            </ActionForm>
+          </div>
         </Dialog>
       )}
     </>
