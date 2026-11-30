@@ -24,16 +24,16 @@ import { PRECIOS } from "@/lib/curso-content";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Curso — Admin", robots: { index: false } };
 
-/**
- * El curso 1:1: un programa por pedido (una persona, o un dúo). La lista muestra
- * los programas con alumnos vivos; cada fila abre la ficha, donde se agendan y
- * mueven sus sesiones.
- */
 /** Una sola lectura del reloj en el servidor para toda la tabla (sin desajustes de hidratación). */
 function serverNowMs() {
   return Date.now();
 }
 
+/**
+ * El curso 1:1: un programa por pedido (una persona, o un dúo). La lista muestra
+ * los programas con alumnos vivos; cada fila abre la ficha, donde se agendan y
+ * mueven sus sesiones.
+ */
 export default async function CursoPage() {
   await requirePermission("course.manage");
 
