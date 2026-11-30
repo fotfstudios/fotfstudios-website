@@ -231,8 +231,13 @@ export default function BookingConsole({
     return { minute: m, tag: null, disabled: false, warn: outOfHours && isCortesia };
   };
 
+  // La prueba (1 h fija) admite inicios a la media hora: la hora se coordina con el
+  // alumno por WhatsApp y puede no calzar en punto (p. ej. 17:30–18:30). El resto de
+  // los tipos siguen en la hora, porque la tarifa de sala se cobra por hora entera.
+  // El dominio y la DB ya aceptan cualquier minuto; esto solo abre el inicio en la UI.
+  const startStep = isPrueba ? 30 : 60;
   const mainSlots: SlotView[] = [];
-  for (let m = open; m + 60 <= close; m += 60) mainSlots.push(buildSlot(m, false, close));
+  for (let m = open; m + 60 <= close; m += startStep) mainSlots.push(buildSlot(m, false, close));
 
   const oohSlots: SlotView[] = [];
   if (isCortesia && avail) {
