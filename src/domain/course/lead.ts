@@ -57,14 +57,12 @@ export function isCourseLeadStatus(s: string): s is CourseLeadStatus {
  */
 function str(raw: Record<string, unknown>, key: string): string {
   const v = raw[key];
-  // eslint-disable-next-line no-control-regex
   return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim() : "";
 }
 
 /** Texto multilínea: conserva \n (y normaliza \r\n), quita el resto de controles. */
 function text(raw: Record<string, unknown>, key: string): string {
   const v = raw[key];
-  // eslint-disable-next-line no-control-regex
   return typeof v === "string" ? v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim() : "";
 }
 
