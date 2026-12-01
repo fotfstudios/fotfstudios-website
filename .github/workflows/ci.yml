@@ -23,6 +23,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history so the migration-order guard can compare against main.
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -30,6 +33,14 @@ jobs:
       # npm install (not ci): the lockfile omits some platform-specific optional
       # deps pulled in by next/og, which makes `npm ci` fail cross-platform.
       - run: npm install --no-audit --no-fund
+      # Blocks a PR that adds a migration dated BEFORE main's newest one — that
+      # out-of-order merge is what breaks the "migrate staging db" canary (it then
+      # needs --include-all). PR-only: on push to main there is no base to compare.
+      - name: Check migration order vs main
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-migration-order.mjs
+        env:
+          BASE_REF: ${{ github.base_ref }}
       - run: npx eslint .
       - run: npm test
       - run: npm run build
