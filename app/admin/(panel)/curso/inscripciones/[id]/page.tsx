@@ -48,15 +48,17 @@ export default async function InscripcionPage({ params }: { params: Promise<{ id
   const inscripcion = await repo.enrollmentById(id);
   if (!inscripcion) notFound();
 
-  const [compañeros, taxDocs, sesiones, programa, practicaVence, resource] = await Promise.all([
+  const [compañeros, taxDocs, sesiones, programa, practicaVence, resource, practiceReasons] = await Promise.all([
     inscripcion.orderId ? repo.enrollmentsByOrder(inscripcion.orderId) : Promise.resolve([inscripcion]),
     inscripcion.orderId ? adminRepository().taxDocsForOrder(inscripcion.orderId) : Promise.resolve([]),
     repo.listSessions(inscripcion.generationId),
     repo.getGeneration(inscripcion.generationId),
     repo.practiceValidUntil(inscripcion.generationId),
     adminRepository().defaultResource(),
+    repo.listPracticeReasons(),
   ]);
   const canRecordFolio = hasPermission(await currentClaims(), "reservations.boleta");
+  const canGrant = await can("course.billing");
   const taxSteps = describeTaxDocs(taxDocs, { now: new Date().toISOString() });
   const practicas = await repo.practiceRedemptions(inscripcion.id);
 
@@ -177,6 +179,8 @@ export default async function InscripcionPage({ params }: { params: Promise<{ id
               tz={resource?.timezone ?? "America/Santiago"}
               studentName={inscripcion.studentName}
               studentEmail={inscripcion.studentEmail}
+              reasons={practiceReasons}
+              canGrant={canGrant}
             />
           )}
 
