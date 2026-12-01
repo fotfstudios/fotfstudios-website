@@ -11,7 +11,8 @@ import { fmtDate, fmtDateTime, fmtDay } from "@/components/admin/format";
 import { equipmentRepository } from "@/src/composition";
 import { EQUIPMENT_CATEGORIES, EQUIPMENT_STATUSES, positionLabel } from "@/src/domain/equipment/equipment";
 import { formatCLP } from "@/src/domain/money/money";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { EquipoFields } from "../_components/EquipoFields";
 import { MoverForm } from "./_components/MoverForm";
 import { removeEquipmentAction, updateDetailsAction } from "./actions";
@@ -23,7 +24,7 @@ export const metadata = { title: "Equipo — Admin", robots: { index: false } };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function EquipoDetalle({ params }: { params: Promise<{ id: string }> }) {
-  await requirePermission("equipment.manage");
+  if (!(await can("equipment.manage"))) return <Forbidden />;
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
 

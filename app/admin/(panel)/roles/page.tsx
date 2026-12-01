@@ -6,7 +6,8 @@ import { PageHeader } from "@/components/admin/ui/PageHeader";
 import { SubmitButton } from "@/components/admin/ui/SubmitButton";
 import type { PermissionView } from "@/src/application/ports/members";
 import { memberService } from "@/src/composition";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { createRoleAction, deleteRoleAction, setRolePermissionsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,7 @@ function PermGrid({ perms, checked, disabled }: { perms: PermissionView[]; check
 }
 
 export default async function RolesPage() {
-  await requirePermission("roles.manage");
+  if (!(await can("roles.manage"))) return <Forbidden />;
   const svc = memberService();
   const [roles, permissions] = await Promise.all([svc.listRolesWithPermissions(), svc.listPermissions()]);
   const allKeys = new Set(permissions.map((p) => p.key));

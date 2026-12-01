@@ -13,7 +13,8 @@ import { adminRepository, courseRepository } from "@/src/composition";
 import { courseCancellationPolicy } from "@/src/domain/course/cancellation-policy";
 import { describeTaxDocs } from "@/src/domain/tax/tax-doc-steps";
 import { hasPermission } from "@/src/domain/auth/permissions";
-import { currentClaims, requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can, currentClaims } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import {
   cancelEnrollmentAction,
   recordTaxDocFolioAction,
@@ -38,7 +39,7 @@ const REMEDY_LABEL: Record<string, string> = {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function InscripcionPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePermission("course.manage");
+  if (!(await can("course.manage"))) return <Forbidden />;
   const { id } = await params;
   // Un id malformado va a 404, no a un error de Postgres.
   if (!UUID_RE.test(id)) notFound();

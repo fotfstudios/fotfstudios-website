@@ -11,7 +11,8 @@ import { Stat } from "@/components/admin/ui/Stat";
 import { SubmitButton } from "@/components/admin/ui/SubmitButton";
 import type { SyncFailure, SyncStats } from "@/src/application/ports/calendar";
 import { calendarSyncConfig, calendarSyncRepository } from "@/src/composition";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export const metadata = { title: "Google Calendar — Admin", robots: { index: f
  * calendario), y la cola: pendientes, errores y la última sincronización.
  */
 export default async function CalendarioPage() {
-  await requirePermission("calendar.manage");
+  if (!(await can("calendar.manage"))) return <Forbidden />;
   const config = calendarSyncConfig();
   const repo = calendarSyncRepository();
   // La cola puede no existir todavía (staging atrasado respecto de la migración): la página

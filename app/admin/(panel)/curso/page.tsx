@@ -16,7 +16,8 @@ import { NuevoProgramaDialog } from "./_components/NuevoProgramaDialog";
 import { courseRepository } from "@/src/composition";
 import { COURSE_PROGRAM } from "@/src/domain/course/program";
 import { formatCLP } from "@/src/domain/money/money";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { issueTrialCreditAction } from "./actions";
 import { TrialsTable } from "./_components/TrialsTable";
 import { PRECIOS } from "@/lib/curso-content";
@@ -35,8 +36,7 @@ function serverNowMs() {
  * mueven sus sesiones.
  */
 export default async function CursoPage() {
-  await requirePermission("course.manage");
-
+  if (!(await can("course.manage"))) return <Forbidden />;
   const repo = courseRepository();
   const [programas, pruebas] = await Promise.all([
     repo.listLivePrograms(),

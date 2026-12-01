@@ -3,7 +3,8 @@ import { EmptyState } from "@/components/admin/ui/EmptyState";
 import { PageHeader } from "@/components/admin/ui/PageHeader";
 import { applicationRepository } from "@/src/composition";
 import { parsePostulacionesSearchParams, postulacionesHref } from "@/src/domain/admin/postulaciones-list";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { ApplicationsTable } from "./_components/ApplicationsTable";
 import { Pagination } from "@/components/admin/ui/Pagination";
 import { Tabs } from "./_components/Tabs";
@@ -16,7 +17,7 @@ export default async function PostulacionesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePermission("applications.manage");
+  if (!(await can("applications.manage"))) return <Forbidden />;
   const query = parsePostulacionesSearchParams(await searchParams);
   const list = await applicationRepository().listApplications(query);
   const grandTotal = list.tabCounts.todas;

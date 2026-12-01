@@ -8,7 +8,8 @@ import { PageHeader } from "@/components/admin/ui/PageHeader";
 import { SubmitButton } from "@/components/admin/ui/SubmitButton";
 import { adminRepository } from "@/src/composition";
 import type { AccessWorkRow } from "@/src/infrastructure/db/admin-repository";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { markAccessLoadedAction, markAccessRemovedAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export const metadata = { title: "Cerradura — Admin", robots: { index: false }
  * Los contadores de "Por hacer" en Hoy bajan acá con #cargar y #quitar.
  */
 export default async function CerraduraPage() {
-  await requirePermission("reservations.access");
+  if (!(await can("reservations.access"))) return <Forbidden />;
   const repo = adminRepository();
   const [toLoad, toRemove] = await Promise.all([repo.accessToLoad(), repo.accessToRemove()]);
 
