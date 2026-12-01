@@ -18,7 +18,8 @@ import type { WhatsAppConsent } from "@/src/application/ports/customers";
 import { courseRepository, customerDirectory } from "@/src/composition";
 import { CUSTOMER_CAPS, customerLabel } from "@/src/domain/customers/customer-input";
 import { formatCLP } from "@/src/domain/money/money";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { sendPointsBalanceAction, updateCustomerAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ function whatsappConsentLabel(w: WhatsAppConsent): string {
 }
 
 export default async function ClienteDetalle({ params }: { params: Promise<{ id: string }> }) {
-  await requirePermission("customers.manage");
+  if (!(await can("customers.manage"))) return <Forbidden />;
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
 

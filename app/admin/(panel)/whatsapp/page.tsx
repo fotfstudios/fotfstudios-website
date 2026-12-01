@@ -9,7 +9,8 @@ import { Stat } from "@/components/admin/ui/Stat";
 import { SubmitButton } from "@/components/admin/ui/SubmitButton";
 import { whatsappConfig, whatsappOutboxRepository } from "@/src/composition";
 import type { WhatsAppOutboxFailure, WhatsAppOutboxStats } from "@/src/infrastructure/db/whatsapp-outbox-repository";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "WhatsApp — Admin", robots: { index: false } };
@@ -20,7 +21,7 @@ export const metadata = { title: "WhatsApp — Admin", robots: { index: false } 
  * (el sandbox de Kapso no manda plantillas).
  */
 export default async function WhatsappPage() {
-  await requirePermission("whatsapp.manage");
+  if (!(await can("whatsapp.manage"))) return <Forbidden />;
   const config = whatsappConfig();
   const repo = whatsappOutboxRepository();
   // La cola puede no existir todavía (base atrasada respecto de la migración): la página igual

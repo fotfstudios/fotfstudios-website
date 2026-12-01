@@ -10,7 +10,8 @@ import { fmtDate } from "@/components/admin/format";
 import { equipmentRepository } from "@/src/composition";
 import { equiposHref, parseEquiposSearchParams } from "@/src/domain/admin/equipos-list";
 import { EQUIPMENT_CATEGORIES, positionLabel } from "@/src/domain/equipment/equipment";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { EquiposFilters } from "./_components/EquiposFilters";
 import { NuevoEquipoButton } from "./_components/NuevoEquipoButton";
 
@@ -22,7 +23,7 @@ export default async function EquiposPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePermission("equipment.manage");
+  if (!(await can("equipment.manage"))) return <Forbidden />;
   const query = parseEquiposSearchParams(await searchParams);
   const repo = equipmentRepository();
   const [list, catalog] = await Promise.all([repo.list(query), repo.positions()]);

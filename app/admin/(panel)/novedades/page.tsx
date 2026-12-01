@@ -7,7 +7,8 @@ import { Icon } from "@/components/admin/ui/icons";
 import { btn } from "@/components/admin/ui/styles";
 import { newsletterRepository } from "@/src/composition";
 import { novedadesHref, parseNovedadesSearchParams } from "@/src/domain/admin/novedades-list";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { EstadoTabs } from "./_components/EstadoTabs";
 import { SuscriptoresTable } from "./_components/SuscriptoresTable";
 
@@ -24,7 +25,7 @@ export default async function NovedadesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePermission("customers.manage");
+  if (!(await can("customers.manage"))) return <Forbidden />;
   const query = parseNovedadesSearchParams(await searchParams);
   const list = await newsletterRepository().list(query);
 
