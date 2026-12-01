@@ -5,7 +5,7 @@ import type { CourseLeadInput } from "@/src/domain/course/lead";
 import { LEAD_CHANNEL_LABELS, leadChannel } from "@/src/domain/course/attribution";
 import { COURSE_PROGRAM } from "@/src/domain/course/program";
 import { practiceHoursLabel } from "@/src/domain/course/practice";
-import { formatPoints, fmtBeatcoins } from "@/src/domain/points/points";
+import { fmtBeatcoins } from "@/src/domain/points/points";
 import {
   a,
   amountRow,
