@@ -14,12 +14,12 @@
 
 - **Migración:** nombre `20261202120000_regala_curso.sql` — DEBE ordenar después de `20261201120001_review_request.sql` (guard `scripts/check-migration-order.mjs`). Tras crearla: `npm run db:reset` → `npm run db:types`.
 - **Oferta (valores exactos):** plan `individual`, `amount_clp = 249990`, vencimiento `2027-03-31` (fin del día, zona America/Santiago), **sin descuento, sin bonus**.
-- **Código de regalo:** formato `REGALO-XXXX` (4 chars de un alfabeto sin ambigüedad: `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, sin `0/O/1/I`). Único.
+- **Código de regalo:** formato `REGALO-XXXX-XXXX-XXXX` (12 chars en 3 grupos de 4, alfabeto sin ambigüedad `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, sin `0/O/1/I` → ~59 bits). Generado con **CSPRNG** (`node:crypto` `randomInt`), nunca `Math.random` — es una credencial que da acceso a $249.990. Único en DB.
 - **Email:** el certificado se renderiza con `dsShell` (`src/application/notifications/ds-email.ts`); TODO template exportado debe estar en la suite de `src/application/notifications/ds-emails.test.ts` (fuentes DS, assets https/PNG, ≤1 CTA naranja, sin efectivo).
 - **Marca:** la landing usa el **Claude Design DS del curso** (Anton / Space Grotesk / Space Mono, Sirena solo como acento de acción). Esto requiere incluir `/regala-dj` en el allow-list de `lib/chrome-contract.test.ts` (mirror de cómo figura `/curso-dj`), si no el test falla por "DS spreading".
 - **Curso IVA-exento:** usar `courseOrderAmounts` (net = total, tax = 0) para la orden del curso al canjear — igual que una inscripción normal.
 - **Voz:** español de Chile. **Nunca ofrecer efectivo** en la copy.
-- **Permisos admin:** emitir/canjear exigen `course.billing` (mueve dinero/crédito), vía `requirePermission`.
+- **Permisos admin:** **emitir** exige `course.billing` (acuña un crédito de $249.990); **canjear** exige `course.manage` — es el paso de resolución del código dentro del flujo de inscripción (que usa `course.manage`) y al canjear no se mueve dinero (ya se pagó en la compra). Vía `requirePermission`.
 - **Verificación local-first:** probar todo contra Supabase local + Mailpit antes de PR.
 
 ## Review Focus
@@ -59,7 +59,7 @@
 - Test: `src/domain/course/gift.test.ts`
 
 **Interfaces:**
-- Produces: `generateGiftCode(rand = Math.random): string` → `REGALO-XXXX` sobre el alfabeto sin ambigüedad. `GIFT_CODE_RE: RegExp` y `isGiftCode(s: string): boolean`. `GIFT_COURSE_AMOUNT_CLP = 249990`. `giftExpiry(): Date` → `2027-03-31T23:59:59-03:00` (constante de la oferta de Navidad 2026; documentar que es fija, no relativa).
+- Produces: `generateGiftCode(randInt?: (max: number) => number): string` → `REGALO-XXXX-XXXX-XXXX` (CSPRNG `node:crypto` por defecto; `randInt` inyectable para tests deterministas). `GIFT_CODE_RE: RegExp` y `isGiftCode(s: string): boolean`. `GIFT_COURSE_AMOUNT_CLP = 249990`. `giftExpiry(): Date` → `2027-03-31T23:59:59-03:00` (constante de la oferta de Navidad 2026; documentar que es fija, no relativa).
 
 - [ ] **Step 1: Write the failing test** — `generateGiftCode` cumple `GIFT_CODE_RE`, nunca usa `0O1I`, y con un `rand` fijo es determinista; `isGiftCode("REGALO-7K2M")===true`, `isGiftCode("regalo-x")===false`; `giftExpiry()` cae en 2027-03-31.
 - [ ] **Step 2: Run → fail** `npx vitest run gift.test` → FAIL.
