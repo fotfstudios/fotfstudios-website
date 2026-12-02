@@ -199,14 +199,14 @@ isOneToOne: false
                   ]
                 },"course_credits": {
                   Row: {
-                    "amount_clp": number,"consumed_at": string | null,"consumed_order_id": string | null,"email": string,"expires_at": string,"expiry_reminder_sent_at": string | null,"extended_count": number,"followup_sent_at": string | null,"id": string,"issued_at": string,"note": string | null,"source_reservation_id": string | null,"voided_at": string | null
+                    "amount_clp": number,"code": string | null,"consumed_at": string | null,"consumed_order_id": string | null,"email": string,"expires_at": string,"expiry_reminder_sent_at": string | null,"extended_count": number,"followup_sent_at": string | null,"gift": Json | null,"id": string,"issued_at": string,"note": string | null,"source_reservation_id": string | null,"voided_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_clp": number,"consumed_at"?: string | null,"consumed_order_id"?: string | null,"email": string,"expires_at": string,"expiry_reminder_sent_at"?: string | null,"extended_count"?: number,"followup_sent_at"?: string | null,"id"?: string,"issued_at"?: string,"note"?: string | null,"source_reservation_id"?: string | null,"voided_at"?: string | null
+                    "amount_clp": number,"code"?: string | null,"consumed_at"?: string | null,"consumed_order_id"?: string | null,"email": string,"expires_at": string,"expiry_reminder_sent_at"?: string | null,"extended_count"?: number,"followup_sent_at"?: string | null,"gift"?: Json | null,"id"?: string,"issued_at"?: string,"note"?: string | null,"source_reservation_id"?: string | null,"voided_at"?: string | null
                   }
                   Update: {
-                    "amount_clp"?: number,"consumed_at"?: string | null,"consumed_order_id"?: string | null,"email"?: string,"expires_at"?: string,"expiry_reminder_sent_at"?: string | null,"extended_count"?: number,"followup_sent_at"?: string | null,"id"?: string,"issued_at"?: string,"note"?: string | null,"source_reservation_id"?: string | null,"voided_at"?: string | null
+                    "amount_clp"?: number,"code"?: string | null,"consumed_at"?: string | null,"consumed_order_id"?: string | null,"email"?: string,"expires_at"?: string,"expiry_reminder_sent_at"?: string | null,"extended_count"?: number,"followup_sent_at"?: string | null,"gift"?: Json | null,"id"?: string,"issued_at"?: string,"note"?: string | null,"source_reservation_id"?: string | null,"voided_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -1235,6 +1235,30 @@ isOneToOne: false
 "is_email_suppressed":
 { Args: { "p_email": string }; Returns: boolean
                            },
+"issue_course_gift":
+{ Args: { "p_amount": number,"p_code": string,"p_expires_at": string,"p_gift": Json }; Returns: {
+              "amount_clp": number,
+"code": string | null,
+"consumed_at": string | null,
+"consumed_order_id": string | null,
+"email": string,
+"expires_at": string,
+"expiry_reminder_sent_at": string | null,
+"extended_count": number,
+"followup_sent_at": string | null,
+"gift": Json | null,
+"id": string,
+"issued_at": string,
+"note": string | null,
+"source_reservation_id": string | null,
+"voided_at": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "course_credits"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "lead_advance_stage":
 { Args: { "p_email": string,"p_target": string }; Returns: undefined
                            },
