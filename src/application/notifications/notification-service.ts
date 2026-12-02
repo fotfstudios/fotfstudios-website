@@ -69,6 +69,7 @@ import {
   bookingPaymentPending,
   bookingPaymentReminder,
   courseEnrollmentPending,
+  giftCertificate,
   nurtureTip,
   nurtureTrial,
   nurtureCourse,
@@ -929,6 +930,17 @@ export class NotificationService {
         },
         { ...this.foot(), termsUrl: this.config.termsUrl, whatsappUrl: this.config.whatsappUrl },
       ),
+    });
+  }
+
+  /** Certificado de regalo del curso: va al COMPRADOR para que lo imprima o reenvíe. */
+  async notifyGiftCertificate(
+    v: { code: string; recipientName: string; buyerName: string; message?: string; expiresAt: Date },
+    toEmail: string,
+  ): Promise<void> {
+    await this.mailer.send({
+      to: toEmail,
+      ...giftCertificate({ ...v, whatsappUrl: this.config.whatsappUrl }),
     });
   }
 

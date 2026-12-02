@@ -48,6 +48,7 @@ import {
   applicantConfirmation,
   courseEnrollmentPaid,
   courseEnrollmentPending,
+  giftCertificate,
   ownerCoursePaid,
   courseEnrollmentRefunded,
   courseLeadConfirmation,
@@ -133,6 +134,7 @@ const lead = { name: "Ana", email: "ana@e.cl", phone: "+56912345678", plan: "ind
 IN_SCOPE.push(
   ["courseEnrollmentPaid", () => courseEnrollmentPaid({ name: "Ana", generation: "P0001", total: "$249.990", sessions: [] }, { ...place, whatsappUrl: wa })],
   ["courseEnrollmentPending", () => courseEnrollmentPending({ name: "Ana", generation: "P0001", total: "$249.990", initPoint: "https://mp/x", expiresInHours: 72 }, { termsUrl: "https://x/t", whatsappUrl: wa })],
+  ["giftCertificate", () => giftCertificate({ code: "FOTF-ABCD-2345-WXYZ", recipientName: "Ana", buyerName: "Luis", message: "¡Feliz cumple!", expiresAt: new Date("2027-04-01T02:59:59Z"), whatsappUrl: wa })],
   ["ownerCoursePaid", () => ownerCoursePaid({ name: "Ana", generation: "P0001", total: "$249.990", method: "Transferencia" })],
   ["courseEnrollmentCancelled", () => courseEnrollmentCancelled({ name: "Ana", generation: "P0001" }, { whatsappUrl: wa })],
   ["courseEnrollmentRefunded", () => courseEnrollmentRefunded({ name: "Ana", generation: "P0001", refunded: "$249.990" }, { whatsappUrl: wa })],

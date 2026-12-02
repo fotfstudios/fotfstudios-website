@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 import type { EmailContent } from "@/src/application/ports/mailer";
 import { SESSION_FORMAT_LABELS, type SessionFormat } from "@/src/domain/applications/application";
 import { EXPERIENCE_LABELS, LEAD_PLAN_LABELS } from "@/src/domain/course/course";
@@ -1585,6 +1586,44 @@ ${fine(`El link vence en ${v.expiresInHours} horas. Si se te pasa, escríbenos p
   });
   const text = `${v.name}: reservamos tu lugar en el Curso de Iniciación DJ. Total ${v.total}. Paga acá: ${v.initPoint} (el link vence en ${v.expiresInHours} horas). Al pagar aceptas los términos: ${ctx.termsUrl}. ¿Dudas? ${ctx.whatsappUrl}`;
   return { template: "courseEnrollmentPending", subject: "Tu inscripción al Curso de DJ — falta el pago", html, text };
+}
+
+/**
+ * Certificado de regalo del Curso de DJ. Va al COMPRADOR (lo imprime o lo reenvía), no al
+ * destinatario. El vencimiento se dice en hora de Santiago: `expiresAt` es el instante del
+ * fin del día (31 de marzo 23:59:59 -03/-04 = 02:59:59Z del 1 de abril).
+ */
+export function giftCertificate(v: {
+  code: string;
+  recipientName: string;
+  buyerName: string;
+  message?: string;
+  expiresAt: Date;
+  whatsappUrl: string;
+}): EmailContent {
+  const expiry = DateTime.fromJSDate(v.expiresAt, { zone: "America/Santiago" }).setLocale("es").toFormat("d 'de' LLLL 'de' yyyy");
+  const message = v.message?.trim();
+  const html = dsShell({
+    preheader: `Un regalo para ${v.recipientName}: el Curso de DJ, clases 1:1 en Viña del Mar`,
+    status: ["Regalo", "accent"],
+    eyebrow: "Certificado de regalo",
+    title: "Te regalaron el Curso de DJ",
+    body: `${p(b(`Para: ${esc(v.recipientName)}`), "0 0 8px")}
+${p(`${esc(v.buyerName)} te regala aprender a mezclar, con clases 1:1 en nuestra sala de Viña del Mar.`, "0 0 24px")}
+${message ? `${callout(`Mensaje de ${esc(v.buyerName)}`, esc(message))}${gap(24)}` : ""}${ticket([
+      { label: "Regalo", value: "Curso de DJ (clases 1:1 en Viña del Mar)" },
+      { label: "Vence", value: esc(expiry) },
+    ])}
+${gap(24)}${codeBox("Tu código de regalo", esc(v.code), { size: 24, note: "Muéstralo al canjear. Se usa una sola vez." })}
+${gap(28)}${cta("Canjéalo por WhatsApp", v.whatsappUrl)}
+${fine(`Escríbenos por WhatsApp con tu código y coordinamos tu primera clase. Válido hasta el ${esc(expiry)}.`)}`,
+    footer: {
+      whatsappUrl: v.whatsappUrl,
+      reason: `Recibes este correo porque compraste el regalo del Curso de DJ de FOTF Studios para ${esc(v.recipientName)}. Reenvíalo o imprímelo para entregarlo.`,
+    },
+  });
+  const text = `Te regalaron el Curso de DJ.\nPara: ${v.recipientName}\nDe: ${v.buyerName}${message ? `\nMensaje: ${message}` : ""}\nRegalo: Curso de DJ (clases 1:1 en Viña del Mar)\nCódigo: ${v.code}\nVence: ${expiry}\nCanjéalo por WhatsApp: ${v.whatsappUrl}`;
+  return { template: "giftCertificate", subject: "🎁 Te regalaron el Curso de DJ", html, text };
 }
 
 /**

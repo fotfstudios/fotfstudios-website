@@ -2,7 +2,7 @@ import { EMPTY_ATTRIBUTION } from "@/src/domain/course/attribution";
 import { describe, expect, it } from "vitest";
 import { TRANSFER } from "@/lib/site";
 import { beatcoinsDigest, beatcoinsExpired, beatcoinsExpiring, beatcoinsLaunch, campaignUrl } from "./templates";
-import { applicantConfirmation, courseEnrollmentCancelled, courseSessionReminder, courseEnrollmentPaid, courseEnrollmentPending, courseReviewRequest, ownerCoursePaid, ownerNewCourseLead, bookingHeldPending, bookingPaymentPending, bookingPaymentReminder, courseEnrollmentRefunded, ownerDuplicatePayment, courseSessionsScheduled, courseSessionMoved, courseSessionCancelled, practiceBooked, practiceReleased, customerCourtesyCancelled, customerHoldExpired, customerPaymentNoSlot, customerReminder, customerReschedule, customerRescheduleFailed, customerAccessCode, customerCancellation, customerConfirmation, customerCourtesyConfirmation, customerPointsBalance, guideDelivery, nurtureTip, nurtureTrial, nurtureCourse, nurtureCheckIn, ownerNewApplication, ownerNotification, ownerTrialRescheduled, trialRescheduled, practiceMoved, ownerPracticeMoved } from "./templates";
+import { applicantConfirmation, courseEnrollmentCancelled, courseSessionReminder, courseEnrollmentPaid, courseEnrollmentPending, giftCertificate, courseReviewRequest, ownerCoursePaid, ownerNewCourseLead, bookingHeldPending, bookingPaymentPending, bookingPaymentReminder, courseEnrollmentRefunded, ownerDuplicatePayment, courseSessionsScheduled, courseSessionMoved, courseSessionCancelled, practiceBooked, practiceReleased, customerCourtesyCancelled, customerHoldExpired, customerPaymentNoSlot, customerReminder, customerReschedule, customerRescheduleFailed, customerAccessCode, customerCancellation, customerConfirmation, customerCourtesyConfirmation, customerPointsBalance, guideDelivery, nurtureTip, nurtureTrial, nurtureCourse, nurtureCheckIn, ownerNewApplication, ownerNotification, ownerTrialRescheduled, trialRescheduled, practiceMoved, ownerPracticeMoved } from "./templates";
 
 const links = {
   statusUrl: "https://www.fotfstudios.cl/reserva/estado?b=o1",
@@ -1258,5 +1258,47 @@ describe("secuencia de nurture (lead magnet)", () => {
     );
     expect(m.html).not.toContain("<script>x</script>");
     expect(m.html).not.toContain("<i>M</i>");
+  });
+});
+
+describe("giftCertificate", () => {
+  const base = {
+    code: "FOTF-ABCD-2345-WXYZ",
+    recipientName: "Ana Pérez",
+    buyerName: "Luis Soto",
+    expiresAt: new Date("2027-04-01T02:59:59Z"), // 31 de marzo, fin del día en Santiago
+    whatsappUrl: "https://wa.me/56962803298?text=FOTF-ABCD-2345-WXYZ",
+  };
+
+  it("muestra código, destinatario, comprador, mensaje y vencimiento en hora de Santiago", () => {
+    const m = giftCertificate({ ...base, message: "¡Feliz cumple, crack!" });
+    expect(m.template).toBe("giftCertificate");
+    expect(m.subject).toBe("🎁 Te regalaron el Curso de DJ");
+    for (const s of ["FOTF-ABCD-2345-WXYZ", "Ana Pérez", "Luis Soto", "¡Feliz cumple, crack!", "Curso de DJ", "31 de marzo de 2027"]) {
+      expect(m.html).toContain(s);
+    }
+    expect(m.html).not.toContain("1 de abril");
+    expect(m.text).toContain("31 de marzo de 2027");
+    expect(m.text).toContain("FOTF-ABCD-2345-WXYZ");
+  });
+
+  it("exactamente un CTA naranja, a WhatsApp", () => {
+    const m = giftCertificate({ ...base, message: "hola" });
+    expect(m.html.match(/<td align="center" bgcolor="#ff4d1d"/gi)).toHaveLength(1);
+    expect(m.html).toContain("Canjéalo por WhatsApp");
+    expect(m.html).toContain(`href="${base.whatsappUrl}"`);
+  });
+
+  it("sin mensaje: no deja un hueco vacío", () => {
+    const m = giftCertificate(base);
+    expect(m.html).toContain("Ana Pérez");
+    expect(m.html).not.toContain("undefined");
+    expect(m.html).not.toContain("Mensaje de");
+  });
+
+  it("escapa nombres y mensaje", () => {
+    const x = "<script>alert(1)</script>";
+    const m = giftCertificate({ ...base, recipientName: x, buyerName: x, message: x });
+    expect(m.html).not.toContain(x);
   });
 });
