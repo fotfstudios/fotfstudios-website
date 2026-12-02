@@ -11,7 +11,8 @@ import { COURSE_PROGRAM, planProgramSessions } from "@/src/domain/course/program
 import { PRACTICE_GRANT_MAX, isPracticeAdjustHours, isPracticeHours, signedDelta } from "@/src/domain/course/practice";
 import { adjustPracticeErrorMessage } from "./adjust-practice-error";
 import { decideGiftRedeem, type GiftRedeemDecision } from "./gift-redeem";
-import { GIFT_COURSE_AMOUNT_CLP, generateGiftCode, giftExpiry, isGiftCode } from "@/src/domain/course/gift";
+import { GIFT_COURSE_AMOUNT_CLP, giftExpiry, isGiftCode } from "@/src/domain/course/gift";
+import { generateGiftCode } from "@/src/domain/course/gift-code";
 import { selfOverlap } from "@/src/domain/course/sessions";
 import { dayBoundsUtc, rangeFor } from "@/src/domain/scheduling/time";
 import {

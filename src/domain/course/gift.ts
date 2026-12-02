@@ -1,12 +1,15 @@
-// Regala el Curso de DJ — dominio del código de regalo (sin estado propio).
-import { randomInt } from "node:crypto";
+// Regala el Curso de DJ — dominio del código de regalo: constantes y validación
+// ISOMÓRFICAS (sin estado ni dependencias de runtime), seguras de importar desde
+// un componente de cliente. La generación con CSPRNG vive en ./gift-code
+// (importa node:crypto → solo servidor), para no arrastrar node:crypto al bundle
+// del cliente que usa estas constantes (p. ej. EmitirRegaloDialog).
 
 /** Alfabeto sin ambigüedad: sin 0/O ni 1/I, para que se pueda dictar o copiar sin errores. */
 export const GIFT_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-const GIFT_CODE_PREFIX = "REGALO-";
-const GIFT_CODE_GROUPS = 3;
-const GIFT_CODE_GROUP_LENGTH = 4;
+export const GIFT_CODE_PREFIX = "REGALO-";
+export const GIFT_CODE_GROUPS = 3;
+export const GIFT_CODE_GROUP_LENGTH = 4;
 
 /**
  * Formato `REGALO-XXXX-XXXX-XXXX` (~59 bits). El código es una credencial que
@@ -28,24 +31,6 @@ export interface GiftMeta {
 
 /** Precio del curso al regalarlo (CLP). */
 export const GIFT_COURSE_AMOUNT_CLP = 249990;
-
-/**
- * Genera un código de regalo con CSPRNG (node:crypto randomInt). `randInt(max)`
- * es inyectable (devuelve un entero en [0, max)) para tests deterministas.
- */
-export function generateGiftCode(
-  randInt: (max: number) => number = (max) => randomInt(max),
-): string {
-  const groups: string[] = [];
-  for (let g = 0; g < GIFT_CODE_GROUPS; g++) {
-    let chunk = "";
-    for (let i = 0; i < GIFT_CODE_GROUP_LENGTH; i++) {
-      chunk += GIFT_CODE_ALPHABET[randInt(GIFT_CODE_ALPHABET.length)];
-    }
-    groups.push(chunk);
-  }
-  return GIFT_CODE_PREFIX + groups.join("-");
-}
 
 export function isGiftCode(s: string): boolean {
   return GIFT_CODE_RE.test(s);
