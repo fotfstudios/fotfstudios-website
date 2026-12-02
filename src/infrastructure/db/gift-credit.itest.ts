@@ -4,9 +4,14 @@
  */
 import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { SupabaseCourseRepository } from "./course-repository";
+import { createServiceClient } from "./supabase-client";
 
 const DB_URL = process.env.SUPABASE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54422/postgres";
 const pg = new Client({ connectionString: DB_URL });
+const repo = new SupabaseCourseRepository(
+  createServiceClient(process.env.SUPABASE_URL ?? "http://127.0.0.1:54421", process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""),
+);
 
 const GIFT = { buyerEmail: "Comprador@E.cl", buyerName: "Ana", recipientName: "Luis", message: "Feliz cumple" };
 const EXPIRES = "2027-12-02T12:00:00.000Z";
@@ -18,9 +23,9 @@ const issue = (code: string) =>
   );
 
 beforeAll(() => pg.connect());
-beforeEach(() => pg.query("truncate course_credits cascade"));
+beforeEach(() => pg.query("truncate course_credits, orders cascade"));
 afterAll(async () => {
-  await pg.query("truncate course_credits cascade");
+  await pg.query("truncate course_credits, orders cascade");
   await pg.end();
 });
 
@@ -41,5 +46,58 @@ describe("issue_course_gift", () => {
   it("rechaza un código repetido (índice único)", async () => {
     await issue("REGALO-AAAA-BBBB-CCCC");
     await expect(issue("REGALO-AAAA-BBBB-CCCC")).rejects.toThrow(/duplicate|unique/i);
+  });
+});
+
+describe("SupabaseCourseRepository.issueGift / creditByCode", () => {
+  const INPUT = {
+    code: "REGALO-AAAA-BBBB-CCCC",
+    amountClp: 249990,
+    expiresAt: new Date(EXPIRES),
+    buyerEmail: "Comprador@E.cl",
+    buyerName: "Ana",
+    recipientName: "Luis",
+    message: "Feliz cumple",
+  };
+
+  it("issueGift devuelve el crédito con su código, monto, email en minúsculas y meta", async () => {
+    const credit = await repo.issueGift(INPUT);
+    expect(credit.code).toBe(INPUT.code);
+    expect(credit.amountClp).toBe(249990);
+    expect(credit.email).toBe("comprador@e.cl");
+    expect(credit.expiresAt).toBeTruthy();
+    expect(credit.consumedOrderId).toBeNull();
+    const { rows } = await pg.query("select gift from course_credits where code = $1", [INPUT.code]);
+    expect(rows[0].gift).toEqual(GIFT);
+  });
+
+  it("creditByCode encuentra el regalo con su meta; un código inexistente da null", async () => {
+    const issued = await repo.issueGift(INPUT);
+    const found = await repo.creditByCode(INPUT.code);
+    expect(found).not.toBeNull();
+    expect(found?.id).toBe(issued.id);
+    expect(found?.code).toBe(INPUT.code);
+    expect(found?.gift).toEqual({
+      buyerEmail: "Comprador@E.cl",
+      buyerName: "Ana",
+      recipientName: "Luis",
+      message: "Feliz cumple",
+    });
+    expect(await repo.creditByCode("REGALO-ZZZZ-ZZZZ-ZZZZ")).toBeNull();
+  });
+
+  it("creditByCode refleja consumo, anulación y vencimiento para que el canje lo rechace", async () => {
+    const issued = await repo.issueGift(INPUT);
+    const order = await pg.query<{ id: string }>(
+      "insert into orders (kind, amount_clp, net_clp, tax_clp) values ('course', 1, 1, 0) returning id",
+    );
+    await pg.query("update course_credits set consumed_order_id = $1, consumed_at = now() where id = $2", [order.rows[0].id, issued.id]);
+    const used = await repo.creditByCode(INPUT.code);
+    expect(used?.consumedOrderId).toBe(order.rows[0].id);
+    expect(used?.consumedAt).not.toBeNull();
+    await pg.query("update course_credits set voided_at = now(), expires_at = now() - interval '1 day' where id = $1", [issued.id]);
+    const voided = await repo.creditByCode(INPUT.code);
+    expect(voided?.voidedAt).not.toBeNull();
+    expect(new Date(voided!.expiresAt).getTime()).toBeLessThan(Date.now());
   });
 });

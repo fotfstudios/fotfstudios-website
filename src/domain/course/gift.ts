@@ -18,6 +18,14 @@ export const GIFT_CODE_RE = new RegExp(
   `^REGALO(?:-${group}){${GIFT_CODE_GROUPS}}$`,
 );
 
+/** Metadata del regalo, persistida en course_credits.gift. */
+export interface GiftMeta {
+  buyerEmail: string;
+  buyerName: string;
+  recipientName: string;
+  message?: string;
+}
+
 /** Precio del curso al regalarlo (CLP). */
 export const GIFT_COURSE_AMOUNT_CLP = 249990;
 

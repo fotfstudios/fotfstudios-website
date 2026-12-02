@@ -37,6 +37,7 @@ import {
   seatsTaken,
 } from "@/src/domain/course/course";
 import { type CourseCredit, creditDiscount, creditExpiryFrom, isCreditApplicable } from "@/src/domain/course/credit";
+import type { GiftMeta } from "@/src/domain/course/gift";
 import type { CourseSessionPlan } from "@/src/domain/course/sessions";
 import type { Database } from "./database.types";
 import { retryOnDeadlock } from "./rpc-retry";
@@ -848,6 +849,59 @@ export class SupabaseCourseRepository
     });
     if (ficha.error) throw new Error(ficha.error.message);
     return data.id;
+  }
+
+  /**
+   * Emite un crédito-regalo (RPC issue_course_gift): identificado por `code`, sin
+   * reserva de origen, a nombre (email) del comprador. El código lo genera el
+   * dominio (generateGiftCode); la unicidad la impone la DB.
+   */
+  async issueGift(input: {
+    code: string;
+    amountClp: number;
+    expiresAt: Date;
+    buyerEmail: string;
+    buyerName: string;
+    recipientName: string;
+    message?: string;
+  }): Promise<CourseCredit & { code: string }> {
+    const gift: GiftMeta = {
+      buyerEmail: input.buyerEmail,
+      buyerName: input.buyerName,
+      recipientName: input.recipientName,
+      ...(input.message ? { message: input.message } : {}),
+    };
+    const { data, error } = await this.db.rpc("issue_course_gift", {
+      p_code: input.code,
+      p_amount: input.amountClp,
+      p_expires_at: input.expiresAt.toISOString(),
+      p_gift: { ...gift },
+    });
+    if (error) throw new Error(error.message);
+    return { ...toCredit(data), code: data.code ?? input.code };
+  }
+
+  /**
+   * El regalo por su código, sin filtrar por estado: devuelve también el consumido,
+   * anulado o vencido para que la capa de canje decida y explique el rechazo.
+   */
+  async creditByCode(
+    code: string,
+  ): Promise<(CourseCredit & { code: string; gift: GiftMeta; consumedAt: string | null; voidedAt: string | null }) | null> {
+    const { data, error } = await this.db
+      .from("course_credits")
+      .select("id, email, amount_clp, expires_at, consumed_order_id, consumed_at, voided_at, code, gift")
+      .eq("code", code)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data?.code || !data.gift) return null;
+    return {
+      ...toCredit(data),
+      code: data.code,
+      gift: data.gift as unknown as GiftMeta,
+      consumedAt: data.consumed_at,
+      voidedAt: data.voided_at,
+    };
   }
 
   /**
