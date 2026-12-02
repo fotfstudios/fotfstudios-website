@@ -53,6 +53,7 @@ import {
   courseEnrollmentRefunded,
   courseLeadConfirmation,
   ownerNewCourseLead,
+  ownerNewGiftLead,
   courseReviewRequest,
   customerPointsBalance,
   beatcoinsExpiring,
@@ -140,6 +141,7 @@ IN_SCOPE.push(
   ["courseEnrollmentRefunded", () => courseEnrollmentRefunded({ name: "Ana", generation: "P0001", refunded: "$249.990" }, { whatsappUrl: wa })],
   ["courseLeadConfirmation", () => courseLeadConfirmation({ name: "Ana" }, { whatsappUrl: wa })],
   ["ownerNewCourseLead", () => ownerNewCourseLead({ ...lead })],
+  ["ownerNewGiftLead", () => ownerNewGiftLead({ buyerName: "Luis", buyerEmail: "luis@e.cl", buyerPhone: "+56912345678", recipientName: "Ana", message: "¡Feliz Navidad!\nUn abrazo" })],
   ["courseReviewRequest", () => courseReviewRequest({ name: "Ana" }, { reviewUrl: "https://g.page/r/x", whatsappUrl: wa })],
 );
 

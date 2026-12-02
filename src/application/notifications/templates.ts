@@ -3,6 +3,7 @@ import type { EmailContent } from "@/src/application/ports/mailer";
 import { SESSION_FORMAT_LABELS, type SessionFormat } from "@/src/domain/applications/application";
 import { EXPERIENCE_LABELS, LEAD_PLAN_LABELS } from "@/src/domain/course/course";
 import type { CourseLeadInput } from "@/src/domain/course/lead";
+import type { GiftLeadInput } from "@/src/domain/gift/lead";
 import { LEAD_CHANNEL_LABELS, leadChannel } from "@/src/domain/course/attribution";
 import { COURSE_PROGRAM } from "@/src/domain/course/program";
 import { practiceHoursLabel } from "@/src/domain/course/practice";
@@ -1237,6 +1238,31 @@ ${gap(28)}${cta("Escribirle por WhatsApp", wa)}`,
   const msgText = v.message ? `\n\n${v.message}` : "";
   const text = `Nueva solicitud del curso: ${v.name}. Le interesa: ${plan}. Parte desde: ${nivel}. Disponibilidad: ${v.availability}. Llegó por: ${origen}. Email ${v.email}. WhatsApp https://wa.me/${waDigits}.${msgText}`;
   return { template: "ownerNewCourseLead", subject: `Nueva solicitud del curso — ${v.name}`, html, text };
+}
+
+/** Aviso al dueño: alguien quiere regalar el Curso de DJ (/regala-dj). El pago se cierra a mano. */
+export function ownerNewGiftLead(v: GiftLeadInput): EmailContent {
+  const waDigits = v.buyerPhone.replace(/\D/g, "");
+  const wa = `https://wa.me/${waDigits}`;
+  const para = v.recipientName ?? "sin indicar";
+  const html = dsShell({
+    preheader: `${v.buyerName} quiere regalar el curso`,
+    status: ["Por contactar", "pending"],
+    eyebrow: "Para el estudio",
+    title: "Nueva solicitud de regalo",
+    body: `${gap(8)}${ticket([
+      { label: "Compra", value: esc(v.buyerName) },
+      { label: "Email", value: contact(v.buyerEmail) },
+      { label: "WhatsApp", value: a(esc(v.buyerPhone), wa, D.text) },
+      { label: "Para", value: esc(para) },
+    ])}
+${v.message ? `${gap(12)}${callout("Mensaje para el certificado", esc(v.message).replace(/\n/g, "<br>"), "neutral")}` : ""}
+${gap(28)}${cta("Escribirle por WhatsApp", wa)}`,
+    footer: "owner",
+  });
+  const msgText = v.message ? `\n\nMensaje: ${v.message}` : "";
+  const text = `Nueva solicitud de regalo del Curso de DJ: ${v.buyerName}. Para: ${para}. Email ${v.buyerEmail}. WhatsApp ${wa}.${msgText}`;
+  return { template: "ownerNewGiftLead", subject: `Nueva solicitud de regalo — ${v.buyerName}`, html, text };
 }
 
 /**
