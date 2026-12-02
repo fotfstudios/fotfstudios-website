@@ -1,4 +1,6 @@
 import BrandImage from "@/components/BrandImage";
+import { BookingCta } from "@/components/BookingCta";
+import { dsButtonClass } from "@/components/ds/Button";
 import { GEAR } from "@/lib/site";
 import { cursoPhotos, getPhotos } from "@/lib/photos";
 import DsSectionHead from "./DsSectionHead";
@@ -44,6 +46,19 @@ export default function DsSala() {
               <dd className="ds-mono m-0 text-right text-[15px]">Aislada acústicamente</dd>
             </div>
           </dl>
+          <div className="flex flex-col items-start gap-3">
+            <p className="m-0 text-[15px] leading-relaxed text-pretty text-[var(--grey-200)]">
+              ¿Ya manejas lo básico? Esta misma sala la puedes arrendar por hora para practicar por tu
+              cuenta, sin curso.
+            </p>
+            <BookingCta
+              placement="curso_sala"
+              waMessage="Hola, quiero arrendar una hora de sala para practicar."
+              className={dsButtonClass({ variant: "primary", size: "lg", glow: true })}
+            >
+              Reservar una hora de sala
+            </BookingCta>
+          </div>
         </div>
       </div>
     </section>
