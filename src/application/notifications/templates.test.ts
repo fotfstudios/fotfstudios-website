@@ -391,7 +391,7 @@ describe("bitácora: cada plantilla se identifica con su propio nombre", () => {
   it("guideDelivery se identifica con su nombre más el slug de la guía", () => {
     const m = guideDelivery(
       { downloadUrl: "https://x.example/d", copy: { ...GUIDE_KEY_COPY, templateKey: "guideDelivery:guia-dj" } },
-      { whatsappUrl: "https://wa.me/1" },
+      { whatsappUrl: "https://wa.me/1", bookUrl: "https://www.fotfstudios.cl/reservar" },
     );
     expect(m.template).toMatch(/^guideDelivery:[a-z0-9-]+$/);
     // Así `like 'guideDelivery%'` sigue trayendo todas las entregas de una sola vez.
@@ -672,6 +672,7 @@ describe("customerRescheduleFailed — kept distingue reserva viva de reserva ca
 
 describe("guideDelivery — la entrega de una guía", () => {
   const wa = "https://wa.me/56962803298";
+  const book = "https://www.fotfstudios.cl/reservar";
   const url = "https://www.fotfstudios.cl/guia-dj/descarga/" + "a".repeat(48);
   const GUIDE_COPY = {
     templateKey: "guideDelivery:guia-dj",
@@ -682,7 +683,8 @@ describe("guideDelivery — la entrega de una guía", () => {
     ctaLabel: "Descargar la guía (PDF)",
     name: "Guía de iniciación al DJing",
   };
-  const deliver = (downloadUrl = url, copy = GUIDE_COPY) => guideDelivery({ downloadUrl, copy }, { whatsappUrl: wa });
+  const deliver = (downloadUrl = url, copy = GUIDE_COPY) =>
+    guideDelivery({ downloadUrl, copy }, { whatsappUrl: wa, bookUrl: book });
 
   it("asunto nombra la guía y el PDF; el link va como botón Y como texto en ambas versiones", () => {
     const m = deliver();
@@ -710,9 +712,18 @@ describe("guideDelivery — la entrega de una guía", () => {
     expect(m.html).not.toContain('b="2"');
   });
 
-  it("no promete cupos, precios ni el curso: es solo la entrega de la guía", () => {
+  it("no promete cupos, precios ni el curso", () => {
     const m = deliver();
     expect(m.html).not.toMatch(/\$|cupo|inscri|curso de dj/i);
+  });
+
+  it("ofrece reservar una hora de sala como cruce secundario (link, no un segundo botón naranja), en ambas versiones", () => {
+    const m = deliver();
+    expect(m.html).toContain(`href="${book}"`);
+    expect(m.html).toMatch(/reservar una hora de sala/i);
+    expect(m.text).toContain(book);
+    // el único botón naranja (td bgcolor) sigue siendo la descarga del PDF
+    expect((m.html.match(/<td align="center" bgcolor="#ff4d1d"/gi) ?? []).length).toBe(1);
   });
 
   it("el copy viene de la guía: otra guía produce otro asunto y otra clave de bitácora", () => {

@@ -711,7 +711,14 @@ export class NotificationService {
     const downloadUrl = `${this.config.siteUrl}${v.landingPath}/descarga/${v.token}`;
     await this.mailer.send({
       to: v.email,
-      ...guideDelivery({ downloadUrl, copy: v.copy }, { ...this.foot(), whatsappUrl: this.config.whatsappUrl }),
+      ...guideDelivery(
+        { downloadUrl, copy: v.copy },
+        {
+          ...this.foot(),
+          whatsappUrl: this.config.whatsappUrl,
+          bookUrl: `${this.config.siteUrl}/reservar?utm_source=email&utm_medium=guia&utm_campaign=sala`,
+        },
+      ),
     });
     // Después del correo: si el correo (el producto) falla, no hay lead que avisar. La clave es
     // el token del lead: un reintento del mismo pedido no duplica la alerta.
