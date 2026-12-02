@@ -371,7 +371,7 @@ describe("adapter: createProgram", () => {
     expect(g).toMatchObject({ kind: "programa", seats: 1, instructor: "Benja", practiceHoursPerSeat: 6 });
     expect(g?.prices).toEqual(PRECIOS);
     const o = (await raw("select amount_clp, net_clp, tax_clp from orders where id = $1", [r.orderId])).rows[0];
-    expect(o).toEqual({ amount_clp: 249990, net_clp: 249990, tax_clp: 0 }); // exento de IVA
+    expect(o).toEqual({ amount_clp: 249990, net_clp: 210076, tax_clp: 39914 }); // afecto a IVA (19%, incluido)
   });
 
   it("dúo: cobra el precio por persona × 2", async () => {

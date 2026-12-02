@@ -544,8 +544,8 @@ export class SupabaseCourseRepository
   /**
    * Montos del pedido. El crédito baja el EFECTIVO: el pedido cobra menos, y la
    * boleta cubre exactamente lo cobrado (el precio de lista queda en la línea del
-   * curso). El curso es EXENTO de IVA: neto = total, IVA = 0 — no se usa la tasa
-   * del price book de la sala, que cotiza horas de cabina (afectas).
+   * curso). El curso es AFECTO a IVA (19%): el bruto cobrado se parte como IVA
+   * incluido (neto = bruto / 1,19, IVA = resto) en `courseOrderAmounts`.
    */
   private async orderAmounts(unit: number, seats: number, creditId?: string | null) {
     const bruto = unit * seats;
