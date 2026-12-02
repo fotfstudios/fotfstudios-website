@@ -565,7 +565,7 @@ export async function issueGiftAction(
  */
 export async function redeemGiftByCodeAction(code: string): Promise<ActionDataResult<GiftRedeemDecision>> {
   return runData(async () => {
-    await requirePermission("course.billing");
+    await requirePermission("course.manage");
     const normalized = code.trim().toUpperCase();
     const credit = isGiftCode(normalized) ? await courseRepository().creditByCode(normalized) : null;
     return decideGiftRedeem(credit, new Date());

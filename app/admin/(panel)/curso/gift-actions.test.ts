@@ -110,10 +110,10 @@ describe("redeemGiftByCodeAction", () => {
     vi.clearAllMocks();
     requirePermission.mockResolvedValue(undefined);
   });
-  it("exige course.billing", async () => {
+  it("exige course.manage (paso de resolución de la inscripción, no mueve dinero)", async () => {
     creditByCode.mockResolvedValue(null);
     await redeemGiftByCodeAction("REGALO-AAAA-BBBB-CCCC");
-    expect(requirePermission).toHaveBeenCalledWith("course.billing");
+    expect(requirePermission).toHaveBeenCalledWith("course.manage");
   });
   it("no encontrado", async () => {
     creditByCode.mockResolvedValue(null);
