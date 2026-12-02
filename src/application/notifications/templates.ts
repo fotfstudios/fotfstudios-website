@@ -465,6 +465,36 @@ ${ghosts([["Escríbenos por WhatsApp", ctx.whatsappUrl]])}`,
   return { template: "practiceReleased", subject: `Práctica libre cancelada · ${v.when}`, html, text };
 }
 
+/**
+ * Horas de práctica sumadas por el estudio (cortesía/ajuste a favor). NO se agendan solas
+ * desde la cuenta: el alumno coordina la sesión por WhatsApp y entra solo con su código.
+ */
+export function practiceGranted(
+  v: { name: string | null; hours: number; hoursLeft: number },
+  ctx: CourseCtx,
+): EmailContent {
+  const quedan = practiceLeftLine(v.hoursLeft);
+  const sumadas = practiceHoursLabel(v.hours);
+  const html = dsShell({
+    preheader: `+${hoursNum(v.hours)} h de práctica · ${quedan.toLowerCase()}`,
+    status: ["Sumadas", "ok"],
+    eyebrow: "Curso de DJ · práctica libre",
+    title: "Sumamos horas a tu práctica",
+    body: `${p(hola(v.name, `te sumamos ${b(esc(sumadas))} de práctica libre a tu saldo.`), "0 0 28px")}
+${ticket([
+  { label: "Sumamos", value: `+${hoursNum(v.hours)} h`, accent: "ok" },
+  { label: "Disponibles", value: `${hoursNum(v.hoursLeft)} h` },
+])}
+${gap(12)}${callout("Cómo agendarlas", `Escríbenos por ${b("WhatsApp")} y coordinamos el horario contigo. Entras solo: tu ${b("código de acceso te llega 10 minutos antes")} (revisa spam).`)}
+${gap(24)}${p(`${quedan} de práctica.`, "0 0 28px")}
+${cta("Escríbenos por WhatsApp", ctx.whatsappUrl)}
+${ghosts([["Ver mi curso", ctx.courseUrl]])}`,
+    footer: courseFooter(ctx),
+  });
+  const text = `Sumamos ${sumadas} de práctica libre a tu saldo (+${hoursNum(v.hours)} h). Cómo agendarlas: escríbenos por WhatsApp y coordinamos el horario contigo; entras solo, tu código de acceso te llega 10 minutos antes (revisa spam). ${quedan} de práctica. WhatsApp: ${ctx.whatsappUrl}. Ver mi curso: ${ctx.courseUrl}`;
+  return { template: "practiceGranted", subject: `Sumamos ${sumadas} a tu práctica libre`, html, text };
+}
+
 /** Confirmación de una prueba pagada. */
 export function trialConfirmation(
   v: BookingView & { creditDays: number },

@@ -131,6 +131,37 @@ describe("adjust_practice_hours", () => {
     expect(await total(id)).toBe(39);
   });
 
+  it("repo.adjustPracticeHours sube el total en +3 a través del repo", async () => {
+    const id = await enrollment();
+    await setHours(id, 6);
+    const r = await repo.adjustPracticeHours(id, { delta: 3, reason: "Compensación", createdBy: null });
+    expect(r).toEqual({ total: 9 });
+    expect(await total(id)).toBe(9);
+  });
+
+  it("repo.adjustPracticeHours deja subir el error crudo del RPC", async () => {
+    const id = await enrollment();
+    await setHours(id, 39);
+    await expect(repo.adjustPracticeHours(id, { delta: 12, reason: "Bono", createdBy: "admin@fotf.cl" })).rejects.toThrow(
+      "practica_tope",
+    );
+  });
+
+  it("repo.listPracticeReasons: fijos primero, luego libres, sin archivados", async () => {
+    const id = await enrollment();
+    await repo.adjustPracticeHours(id, { delta: 1, reason: "Premio por constancia", createdBy: null });
+    await pg.query("update course_practice_reasons set archived_at = now() where not builtin");
+    await repo.adjustPracticeHours(id, { delta: 1, reason: "Otro motivo libre", createdBy: null });
+    const labels = (await repo.listPracticeReasons()).map((x) => x.label);
+    const builtin = (
+      await pg.query("select label from course_practice_reasons where builtin order by created_at asc")
+    ).rows.map((x) => x.label);
+    expect(builtin).toHaveLength(2);
+    expect(labels.slice(0, 2)).toEqual(builtin);
+    expect(labels).toContain("Otro motivo libre");
+    expect(labels).not.toContain("Premio por constancia");
+  });
+
   it("un ajuste rechazado no deja ni grant ni motivo huérfano", async () => {
     const id = await enrollment();
     await setHours(id, 39);
