@@ -407,7 +407,13 @@ describe("CheckoutService.createBooking — descuento manual del admin", () => {
 // y SOLO cuando el borde público opta con `opts.firstBookingPromo`. Acá se usa el
 // servicio real con un lector fake: lo que se prueba es el cableado del checkout.
 function promoWith(used: boolean): FirstBookingPromoService {
-  return new FirstBookingPromoService({ used: vi.fn().mockResolvedValue(used) });
+  // Config explícita "encendida": la promo universal está apagada por defecto
+  // (programa de referidos v0), pero acá probamos el cableado del checkout cuando
+  // la promo SÍ aplica — el mecanismo sigue vivo para la v1.
+  return new FirstBookingPromoService(
+    { used: vi.fn().mockResolvedValue(used) },
+    { enabled: true, pct: 20, reason: "primera reserva" },
+  );
 }
 
 describe("CheckoutService.createBooking — promo de primera reserva (checkout público)", () => {

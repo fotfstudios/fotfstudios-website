@@ -20,7 +20,14 @@ const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 const DB_URL = process.env.SUPABASE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54422/postgres";
 
 const db = createServiceClient(URL, KEY);
-const promo = new FirstBookingPromoService(new SupabasePromoRepository(db));
+// Config explícita "encendida": la promo universal está apagada por defecto
+// (programa de referidos v0); acá se prueba la integración del mecanismo, que
+// sigue vivo para la v1.
+const promo = new FirstBookingPromoService(new SupabasePromoRepository(db), {
+  enabled: true,
+  pct: 20,
+  reason: "primera reserva",
+});
 const checkout = new CheckoutService(
   new PricingService(new SupabaseRatePlanRepository(db)),
   new SupabaseCheckoutRepository(db),
