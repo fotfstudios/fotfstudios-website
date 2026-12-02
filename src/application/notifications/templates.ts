@@ -1261,8 +1261,10 @@ ${cta("Escríbenos por WhatsApp", ctx.whatsappUrl)}`,
 /**
  * Email al lead de /guia-dj: la entrega de la Guía de iniciación al DJing. El link es
  * DURABLE (token estable por email; cada clic firma una URL nueva del bucket), así que
- * el correo lo dice: se puede volver a usar. Sin cupos, precios ni curso: la landing
- * "sin CTA" no vende nada, y este correo tampoco.
+ * el correo lo dice: se puede volver a usar. Sin cupos, precios ni curso; el único
+ * cruce es un enlace secundario (no un botón: el único naranja sigue siendo la
+ * descarga) a reservar una hora de sala — el paso natural para quien ya leyó la
+ * guía (decisión del dueño, 2026-12-02).
  */
 export interface GuideDeliveryCopy {
   templateKey: string;
@@ -1284,7 +1286,7 @@ export interface GuideDeliveryCopy {
  */
 export function guideDelivery(
   v: { downloadUrl: string; copy: GuideDeliveryCopy },
-  ctx: BookingFoot & { whatsappUrl: string },
+  ctx: BookingFoot & { whatsappUrl: string; bookUrl: string },
 ): EmailContent {
   const c = v.copy;
   const quick = c.quickStart ?? [];
@@ -1299,6 +1301,7 @@ ${cta(esc(c.ctaLabel), v.downloadUrl)}
 ${fine(`Si el botón no abre, copia este link: <a href="${esc(v.downloadUrl)}" style="color:${D.text2};text-decoration:underline;word-break:break-all">${esc(v.downloadUrl)}</a>`)}
 ${quick.length ? `${gap(28)}${steps("Por dónde empezar", quick.map((q) => [esc(q.lead), esc(q.body)] as [string, string]))}` : ""}
 ${gap(12)}${p("Guárdalo: el link es tuyo y lo puedes volver a usar cuando quieras.", "0 0 12px")}
+${p(`Cuando quieras pasar de la teoría a la práctica, puedes ${a("reservar una hora de sala", ctx.bookUrl)} con el mismo equipo de la guía.`, "0 0 12px")}
 ${p(`¿Problemas para abrirla? ${a("Escríbenos por WhatsApp", ctx.whatsappUrl, D.text)} y lo vemos al tiro.`, "0")}`,
     footer: { ...bookingFooter(ctx), reason: "Recibes este correo porque pediste esta guía en fotfstudios.cl." },
   });
@@ -1308,6 +1311,7 @@ ${p(`¿Problemas para abrirla? ${a("Escríbenos por WhatsApp", ctx.whatsappUrl, 
   const text = `Acá está tu ${c.name} (PDF): ${v.downloadUrl}${quickStartText}
 
 Guárdalo: el link es tuyo y lo puedes volver a usar cuando quieras.
+Cuando quieras practicar con el mismo equipo de la guía, reserva una hora de sala: ${ctx.bookUrl}
 ¿Problemas para abrirla? Escríbenos por WhatsApp: ${ctx.whatsappUrl}`;
   return { template: c.templateKey, subject: c.subject, html, text };
 }
