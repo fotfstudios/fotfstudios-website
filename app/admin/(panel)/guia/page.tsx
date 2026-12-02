@@ -8,7 +8,8 @@ import { btn } from "@/components/admin/ui/styles";
 import { GUIDES, GUIDE_SLUGS, isGuideSlug } from "@/lib/guides";
 import { guideLeadRepository } from "@/src/composition";
 import { guiaLeadsHref, parseGuiaLeadsSearchParams } from "@/src/domain/admin/guia-leads-list";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { GuiaTabs } from "./_components/GuiaTabs";
 import { LeadsTable } from "./_components/LeadsTable";
 
@@ -25,7 +26,7 @@ export default async function GuiaLeadsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePermission("customers.manage");
+  if (!(await can("customers.manage"))) return <Forbidden />;
   const query = parseGuiaLeadsSearchParams(await searchParams, GUIDE_SLUGS);
   const list = await guideLeadRepository().list(query, GUIDE_SLUGS);
   // "Ver la página" apunta a la guía filtrada; sin filtro, a la primera del registro.

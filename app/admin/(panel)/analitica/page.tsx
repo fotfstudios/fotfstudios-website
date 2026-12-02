@@ -13,7 +13,8 @@ import { adminRepository } from "@/src/composition";
 import { computeAnalytics } from "@/src/domain/analytics/metrics";
 import { formatCLP } from "@/src/domain/money/money";
 import { dayBoundsUtc, monthDates, todayInTz } from "@/src/domain/scheduling/time";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Analíticas — Admin", robots: { index: false } };
@@ -61,7 +62,7 @@ export default async function AnaliticaPage({
 }: {
   searchParams: Promise<{ r?: string; m?: string }>;
 }) {
-  await requirePermission("analytics.view");
+  if (!(await can("analytics.view"))) return <Forbidden />;
   const { r, m } = await searchParams;
   const range = resolveRange(r, m);
 

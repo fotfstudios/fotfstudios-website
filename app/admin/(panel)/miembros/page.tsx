@@ -8,7 +8,8 @@ import { PageHeader } from "@/components/admin/ui/PageHeader";
 import { StatusPill } from "@/components/admin/ui/StatusPill";
 import { SubmitButton } from "@/components/admin/ui/SubmitButton";
 import { memberService } from "@/src/composition";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { setMemberRoleAction, setMemberStatusAction } from "./actions";
 import { InviteMemberButton } from "./_components/InviteMemberButton";
 
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Miembros — Admin", robots: { index: false } };
 
 export default async function MiembrosPage() {
-  await requirePermission("members.manage");
+  if (!(await can("members.manage"))) return <Forbidden />;
   const svc = memberService();
   const [members, roles] = await Promise.all([svc.listMembers(), svc.listRoles()]);
 

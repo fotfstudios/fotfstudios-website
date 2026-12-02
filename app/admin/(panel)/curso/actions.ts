@@ -8,7 +8,8 @@ import { recordTaxDocFolioFromForm } from "@/components/admin/tax-docs/record-fo
 import { type DayConsoleData, loadDayConsole } from "@/components/admin/day-occupancy";
 import { resolveCourseRefundAmount } from "@/src/domain/course/cancellation-policy";
 import { COURSE_PROGRAM, planProgramSessions } from "@/src/domain/course/program";
-import { isPracticeHours } from "@/src/domain/course/practice";
+import { PRACTICE_GRANT_MAX, isPracticeAdjustHours, isPracticeHours, signedDelta } from "@/src/domain/course/practice";
+import { adjustPracticeErrorMessage } from "./adjust-practice-error";
 import { selfOverlap } from "@/src/domain/course/sessions";
 import { dayBoundsUtc, rangeFor } from "@/src/domain/scheduling/time";
 import {
@@ -714,6 +715,48 @@ export async function redeemPracticeAction(_prev: ActionResult | null, fd: FormD
       .catch((e) => console.error("[curso:practica:email]", e));
     revalidatePath(`/admin/curso/inscripciones/${enrollmentId}`);
     revalidatePath("/admin/agenda");
+  });
+}
+
+/**
+ * Suma o quita horas de práctica del saldo de una inscripción (otorgar/corregir).
+ * Mueve valor, por eso pide `course.billing`. Solo al SUMAR avisa al alumno (best-effort);
+ * una corrección a la baja no manda correo.
+ */
+export async function adjustPracticeHoursAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    await requirePermission("course.billing");
+    const enrollmentId = str(fd, "enrollmentId");
+    const direction = str(fd, "direction");
+    if (direction !== "sumar" && direction !== "quitar") throw new Error("Elige si sumar o quitar horas.");
+    const hours = num(fd, "hours");
+    if (!isPracticeAdjustHours(hours)) throw new Error(`Horas: un número entero entre 1 y ${PRACTICE_GRANT_MAX}.`);
+    const reason = required(fd, "reason", "el motivo");
+    const delta = signedDelta(direction, hours);
+    const createdBy = (await currentClaims())?.sub ?? null;
+
+    try {
+      await courseRepository().adjustPracticeHours(enrollmentId, { delta, reason, createdBy });
+    } catch (e) {
+      throw new Error(adjustPracticeErrorMessage(e instanceof Error ? e.message : ""));
+    }
+    if (delta > 0) {
+      // Después del ajuste: `left` ya refleja el saldo nuevo.
+      await practiceLeft(enrollmentId)
+        .then((p) =>
+          p
+            ? notificationService().notifyPracticeGranted({
+                name: p.student.studentName,
+                email: p.student.studentEmail,
+                hours,
+                hoursLeft: p.left,
+              })
+            : false,
+        )
+        .catch((e) => console.error("[curso:practica:otorgar:email]", e));
+    }
+    revalidatePath(`/admin/curso/inscripciones/${enrollmentId}`);
+    revalidatePath("/admin/curso");
   });
 }
 

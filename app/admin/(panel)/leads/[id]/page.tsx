@@ -8,7 +8,8 @@ import { StatusPill } from "@/components/admin/ui/StatusPill";
 import { leadsRepository } from "@/src/composition";
 import type { LeadTouchView } from "@/src/domain/admin/leads-list";
 import { nurtureStatus } from "@/src/domain/admin/leads-list";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { StageSelect } from "../_components/StageSelect";
 import { AssigneeSelect } from "../_components/AssigneeSelect";
 import { NotesForm } from "../_components/NotesForm";
@@ -44,7 +45,7 @@ function touchExtra(t: LeadTouchView): string | null {
 }
 
 export default async function LeadDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePermission("leads.manage");
+  if (!(await can("leads.manage"))) return <Forbidden />;
   const { id } = await params;
   const [lead, members] = await Promise.all([leadsRepository().get(id), leadsRepository().assignableMembers()]);
   if (!lead) notFound();

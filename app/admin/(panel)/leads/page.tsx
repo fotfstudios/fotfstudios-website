@@ -7,7 +7,8 @@ import { EmptyState } from "@/components/admin/ui/EmptyState";
 import { leadsRepository } from "@/src/composition";
 import { parseLeadsSearchParams, leadsHref } from "@/src/domain/admin/leads-list";
 import { LEAD_STAGES, STAGE_LABELS } from "@/src/domain/outreach/pipeline";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { LeadsTable } from "./_components/LeadsTable";
 import { Board } from "./_components/Board";
 import { AddLeadDialog } from "./_components/AddLeadDialog";
@@ -23,7 +24,7 @@ export default async function LeadsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePermission("leads.manage");
+  if (!(await can("leads.manage"))) return <Forbidden />;
   const query = parseLeadsSearchParams(await searchParams);
   const repo = leadsRepository();
 

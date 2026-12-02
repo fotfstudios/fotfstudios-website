@@ -16,7 +16,8 @@ import { NuevoProgramaDialog } from "./_components/NuevoProgramaDialog";
 import { courseRepository } from "@/src/composition";
 import { COURSE_PROGRAM } from "@/src/domain/course/program";
 import { formatCLP } from "@/src/domain/money/money";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { issueTrialCreditAction } from "./actions";
 import { TrialsTable } from "./_components/TrialsTable";
 import { PRECIOS } from "@/lib/curso-content";
@@ -24,14 +25,18 @@ import { PRECIOS } from "@/lib/curso-content";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Curso — Admin", robots: { index: false } };
 
+/** Una sola lectura del reloj en el servidor para toda la tabla (sin desajustes de hidratación). */
+function serverNowMs() {
+  return Date.now();
+}
+
 /**
  * El curso 1:1: un programa por pedido (una persona, o un dúo). La lista muestra
  * los programas con alumnos vivos; cada fila abre la ficha, donde se agendan y
  * mueven sus sesiones.
  */
 export default async function CursoPage() {
-  await requirePermission("course.manage");
-
+  if (!(await can("course.manage"))) return <Forbidden />;
   const repo = courseRepository();
   const [programas, pruebas] = await Promise.all([
     repo.listLivePrograms(),
@@ -139,7 +144,7 @@ export default async function CursoPage() {
             aplica solo al inscribir a esa misma persona, y puedes extenderlo.
           </p>
           {pruebas.length > 0 ? (
-            <TrialsTable rows={pruebas} />
+            <TrialsTable rows={pruebas} prices={PRECIOS} nowMs={serverNowMs()} />
           ) : (
             <EmptyState size="compact" title="Sin pruebas todavía" hint="Las pruebas pagadas aparecen acá con su crédito." />
           )}

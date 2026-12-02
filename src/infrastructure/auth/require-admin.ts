@@ -17,3 +17,14 @@ export async function requireAdmin(): Promise<void> {
 export async function requirePermission(permission: Permission): Promise<void> {
   if (!hasPermission(await currentClaims(), permission)) throw new Error("no autorizado");
 }
+
+/**
+ * ¿La sesión actual tiene este permiso? Versión que NO lanza, para que las páginas
+ * del panel puedan renderizar un estado "sin permiso" prolijo en vez de caer al
+ * error boundary (que en prod solo muestra el digest). Para server actions y route
+ * handlers se sigue usando `requirePermission` (una mutación o descarga sin permiso
+ * debe fallar / devolver 403, no navegar).
+ */
+export async function can(permission: Permission): Promise<boolean> {
+  return hasPermission(await currentClaims(), permission);
+}

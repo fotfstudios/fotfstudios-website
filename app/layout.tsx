@@ -1,33 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { Big_Shoulders, JetBrains_Mono, Fraunces } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { buildConsentDefaultScript } from "@/lib/consent";
 import { SITE_URL } from "@/lib/site";
+import { siteFonts } from "./_fonts/web/fonts";
 import "./globals.css";
-
-const bigShoulders = Big_Shoulders({
-  subsets: ["latin"],
-  weight: ["700", "900"],
-  variable: "--font-big-shoulders",
-  display: "swap",
-  adjustFontFallback: false,
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-jetbrains",
-  display: "swap",
-});
-
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["italic"],
-  variable: "--font-fraunces",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -76,11 +53,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="es-CL"
-      className={`${bigShoulders.variable} ${jetbrainsMono.variable} ${fraunces.variable}`}
-      suppressHydrationWarning
-    >
+    <html lang="es-CL" className={siteFonts} suppressHydrationWarning>
       <body>
         {/*
           Google Consent Mode v2 — defaults antes de cualquier tag.

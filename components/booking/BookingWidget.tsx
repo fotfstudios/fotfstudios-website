@@ -482,11 +482,11 @@ export default function BookingWidget({
   const submitPoints = useCallback(async () => {
     try {
       const { orderId } = await createBookingAndGetPreference();
-      window.location.assign(`/reserva/estado?b=${orderId}`);
+      router.push(`/reserva/estado?b=${orderId}`);
     } catch {
       // error ya seteado
     }
-  }, [createBookingAndGetPreference]);
+  }, [createBookingAndGetPreference, router]);
 
   // Transferencia: reserva (hold de 2 h) y lleva a /reserva/estado con los datos bancarios.
   const submitTransfer = useCallback(async () => {

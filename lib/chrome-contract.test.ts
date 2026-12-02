@@ -56,6 +56,16 @@ describe("app/layout.tsx (raíz)", () => {
   it("no monta chrome de marketing ni medición pública", () => {
     for (const token of [...MARKETING_ONLY, ...MEASUREMENT]) expect(src, token).not.toContain(token);
   });
+
+  it("carga las fuentes autoalojadas (next/font/local), nunca por Google en build", () => {
+    // next/font/google revienta el build cuando Google sirve estas familias con URLs sin
+    // extensión (flakeó en el CI de `main`). El layout toma el módulo local app/_fonts/web.
+    expect(src).not.toContain("next/font/google");
+    expect(src).toContain('from "./_fonts/web/fonts"');
+    const fonts = read("app/_fonts/web/fonts.ts");
+    expect(fonts).toContain('from "next/font/local"');
+    expect(fonts).not.toContain("next/font/google");
+  });
 });
 
 describe("components/PublicChrome.tsx", () => {
