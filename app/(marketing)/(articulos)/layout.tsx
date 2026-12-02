@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import SalaCrossSell from "@/components/sections/SalaCrossSell";
 import { CLOSURE } from "@/lib/site";
 
 /**
@@ -21,6 +22,7 @@ export default function ArticulosLayout({ children }: { children: React.ReactNod
         </Link>
         {children}
       </main>
+      <SalaCrossSell placement="articulo" />
       <Footer />
     </>
   );
