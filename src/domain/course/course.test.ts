@@ -105,24 +105,25 @@ describe("fitsInGeneration — un dúo no entra en un solo cupo", () => {
 });
 
 /**
- * El curso es un servicio educacional EXENTO de IVA. La boleta lleva el total
- * como neto y cero de impuesto. Confirmado con el dueño antes de vender.
+ * El curso es AFECTO a IVA (19%), igual que la sala. El precio al cliente (bruto)
+ * no cambia; la boleta lo parte como IVA incluido (neto = bruto / 1,19, IVA =
+ * resto). Decisión del dueño (2026-12-02) al regularizarse con el SII.
  */
-describe("courseOrderAmounts — el curso no lleva IVA", () => {
-  it("neto es el total y el IVA es cero", () => {
-    expect(courseOrderAmounts(139990)).toEqual({ amount: 139990, net: 139990, tax: 0 });
+describe("courseOrderAmounts — el curso lleva IVA (19%, incluido)", () => {
+  it("parte el bruto como IVA incluido", () => {
+    expect(courseOrderAmounts(139990)).toEqual({ amount: 139990, net: 117639, tax: 22351 });
   });
 
-  it("un dúo tampoco lleva IVA", () => {
-    expect(courseOrderAmounts(79990 * 2)).toEqual({ amount: 159980, net: 159980, tax: 0 });
+  it("un dúo también lleva IVA", () => {
+    expect(courseOrderAmounts(79990 * 2)).toEqual({ amount: 159980, net: 134437, tax: 25543 });
   });
 
-  // Con crédito de prueba aplicado el total baja, y sigue sin IVA.
-  it("con descuento aplicado el neto sigue igual al total cobrado", () => {
+  // Con crédito de prueba aplicado el total baja, y el IVA se recalcula sobre lo cobrado.
+  it("con descuento aplicado el IVA se calcula sobre el efectivo cobrado", () => {
     const { amount, net, tax } = courseOrderAmounts(139990 - 19990);
     expect(amount).toBe(120000);
-    expect(net).toBe(120000);
-    expect(tax).toBe(0);
+    expect(net).toBe(100840);
+    expect(tax).toBe(19160);
   });
 
   it("neto + IVA siempre cuadra con el total (la boleta no puede descuadrar)", () => {

@@ -8,6 +8,8 @@
  * contador en la app no sobrevive a dos checkouts concurrentes.
  */
 
+import { netFromGrossInclusive, taxFromGrossInclusive } from "@/src/domain/money/money";
+
 export const GENERATION_STATUSES = ["borrador", "abierta", "en_curso", "cerrada", "cancelada"] as const;
 export type GenerationStatus = (typeof GENERATION_STATUSES)[number];
 
@@ -130,25 +132,29 @@ export function fitsInGeneration(seats: number, taken: number, plan: CoursePlan)
 }
 
 /**
- * El Curso de Iniciación DJ es un servicio educacional EXENTO de IVA.
+ * El Curso de Iniciación DJ es AFECTO a IVA (19%), igual que la sala.
  *
- * Esto NO aplica a la sala ni a la sesión de prueba: esas son horas de cabina
- * (afectas, IVA incluido, con su tax_mode en el price book). La exención es del
- * curso como servicio de enseñanza, y por eso vive acá y no en el motor de
- * precios de la sala.
+ * Decisión del dueño (2026-12-02), por criterio conservador al regularizarse con
+ * el SII: el curso tributa como las horas de cabina. El precio al cliente (bruto)
+ * NO cambia — lo que cambia es el desglose: el bruto se parte como IVA incluido
+ * (neto = bruto / 1,19; IVA = bruto − neto), en vez de ir todo a neto con IVA 0.
  *
- * Consecuencia en la boleta: el neto es el total y el IVA es cero. Si esto
- * cambiara, cambia acá y en un solo lugar.
+ * La tasa vive acá, no en el motor de precios de la sala, porque el curso tiene
+ * su propia ruta de cobro (RPC hermana) con precio fijo por generación, sin el
+ * price book de horas. Si volviera a ser exento, cambia acá y en un solo lugar.
  */
-export const COURSE_IVA_EXEMPT = true;
+export const COURSE_TAX_PCT = 0.19;
 
 /**
  * Montos con los que se crea el pedido del curso. Devuelve el desglose que va a
- * `orders` y, de ahí, a la boleta del SII.
+ * `orders` y, de ahí, a la boleta del SII: el bruto cobrado se parte como IVA
+ * incluido al 19%. Se redondea en un solo lugar para que `net + tax === amount`
+ * siempre cuadre (la boleta no puede descuadrar).
  */
 export function courseOrderAmounts(grossClp: number): { amount: number; net: number; tax: number } {
-  if (COURSE_IVA_EXEMPT) return { amount: grossClp, net: grossClp, tax: 0 };
-  // Rama inalcanzable hoy; queda escrita para que reactivar el IVA sea un cambio
-  // de una constante y no una arqueología por el repositorio.
-  throw new Error("curso_iva_afecto_no_implementado");
+  return {
+    amount: grossClp,
+    net: netFromGrossInclusive(grossClp, COURSE_TAX_PCT),
+    tax: taxFromGrossInclusive(grossClp, COURSE_TAX_PCT),
+  };
 }

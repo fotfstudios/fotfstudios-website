@@ -70,13 +70,13 @@ describe("createEnrollment — cupos y pedido en una sola transacción", () => {
     });
 
     const o = await raw("select kind, status, amount_clp, net_clp, tax_clp from orders where id = $1", [orderId]);
-    // EXENTO de IVA: el neto ES el total y el impuesto es cero.
+    // AFECTO a IVA (19%, incluido): el bruto se parte en neto + IVA.
     expect(o.rows[0]).toMatchObject({
       kind: "course",
       status: "pending_payment",
       amount_clp: 139990,
-      net_clp: 139990,
-      tax_clp: 0,
+      net_clp: 117639,
+      tax_clp: 22351,
     });
 
     const e = await raw("select seat_no, status, price_clp from course_enrollments where order_id = $1", [orderId]);
@@ -156,12 +156,12 @@ describe("confirm_course_payment — pago y boleta", () => {
 
     const t = await raw("select kind, status, neto, iva, total from tax_documents where order_id = $1", [orderId]);
     expect(t.rows).toHaveLength(1);
-    // La boleta del SII sale exenta: todo neto, cero IVA.
+    // La boleta del SII sale afecta: el total (79990×2) se parte en neto + IVA al 19%.
     expect(t.rows[0]).toMatchObject({
       kind: "boleta",
       status: "pendiente",
-      neto: 79990 * 2,
-      iva: 0,
+      neto: 134437,
+      iva: 25543,
       total: 79990 * 2,
     });
   });
@@ -297,7 +297,8 @@ describe("crédito de la sesión de prueba", () => {
     });
 
     const o = await raw("select amount_clp, net_clp, tax_clp from orders where id = $1", [orderId]);
-    expect(o.rows[0]).toMatchObject({ amount_clp: 120000, net_clp: 120000, tax_clp: 0 });
+    // Afecto: el efectivo cobrado (120000) se parte en neto + IVA al 19%.
+    expect(o.rows[0]).toMatchObject({ amount_clp: 120000, net_clp: 100840, tax_clp: 19160 });
 
     const l = await raw(
       "select line_type, subtotal_clp from order_lines where order_id = $1 order by line_type", [orderId]);
