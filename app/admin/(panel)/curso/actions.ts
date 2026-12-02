@@ -529,7 +529,7 @@ export async function issueTrialCreditAction(_prev: ActionResult | null, fd: For
 export async function issueGiftAction(
   _prev: unknown,
   fd: FormData,
-): Promise<ActionDataResult<{ code: string }>> {
+): Promise<ActionDataResult<{ code: string; emailSent: boolean }>> {
   return runData(async () => {
     await requirePermission("course.billing");
     const buyerName = required(fd, "buyerName", "el nombre de quien regala");
@@ -549,12 +549,16 @@ export async function issueGiftAction(
       message,
     });
 
+    let emailSent = true;
     await notificationService()
       .notifyGiftCertificate({ code: issued.code, recipientName, buyerName, message, expiresAt }, buyerEmail)
-      .catch((e) => console.error("[curso:regalo:email]", e));
+      .catch((e) => {
+        emailSent = false;
+        console.error("[curso:regalo:email]", e);
+      });
 
     revalidatePath("/admin/curso");
-    return { code: issued.code };
+    return { code: issued.code, emailSent };
   });
 }
 

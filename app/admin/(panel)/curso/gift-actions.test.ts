@@ -101,7 +101,7 @@ describe("issueGiftAction", () => {
   it("un fallo de correo no pierde el regalo emitido", async () => {
     notifyGiftCertificate.mockRejectedValue(new Error("smtp"));
     const r = await issueGiftAction(null, form());
-    expect(r.ok).toBe(true);
+    expect(r).toEqual({ ok: true, data: expect.objectContaining({ emailSent: false }) });
   });
 });
 
@@ -119,6 +119,11 @@ describe("redeemGiftByCodeAction", () => {
     creditByCode.mockResolvedValue(null);
     const r = await redeemGiftByCodeAction("regalo-aaaa-bbbb-cccc");
     expect(creditByCode).toHaveBeenCalledWith("REGALO-AAAA-BBBB-CCCC");
+    expect(r).toEqual({ ok: true, data: expect.objectContaining({ ok: false, reason: "no_encontrado" }) });
+  });
+  it("código malformado no consulta la DB", async () => {
+    const r = await redeemGiftByCodeAction("hola");
+    expect(creditByCode).not.toHaveBeenCalled();
     expect(r).toEqual({ ok: true, data: expect.objectContaining({ ok: false, reason: "no_encontrado" }) });
   });
   it("vigente devuelve creditId", async () => {

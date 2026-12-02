@@ -38,6 +38,13 @@ export function NuevoProgramaDialog({
   const [giftError, setGiftError] = useState<string | null>(null);
   const [giftPending, setGiftPending] = useState(false);
   const credit = giftCredit ?? trialCredit;
+
+  function closeDialog() {
+    setOpen(false);
+    setGiftCredit(null);
+    setGiftCode("");
+    setGiftError(null);
+  }
   /** Ficha que ya existe con este email: se usa tal cual (la DB nunca la renombra). */
   const [ficha, setFicha] = useState<{ name: string | null; phone: string | null } | null>(null);
 
@@ -114,12 +121,12 @@ export function NuevoProgramaDialog({
       </Button>
 
       {open && (
-        <Dialog title={source ? `Inscribir a ${source.name}` : "Nuevo programa"} onClose={() => setOpen(false)}>
+        <Dialog title={source ? `Inscribir a ${source.name}` : "Nuevo programa"} onClose={closeDialog}>
           <div ref={bodyRef}>
             <ActionForm
               action={createProgramAction}
               success="Programa creado. Agenda sus sesiones desde la ficha."
-              onDone={() => setOpen(false)}
+              onDone={closeDialog}
               className="flex flex-col gap-5"
             >
               {lead && <input type="hidden" name="leadId" value={lead.id} />}
@@ -184,7 +191,11 @@ export function NuevoProgramaDialog({
                 <div className="flex gap-2">
                   <Input
                     value={giftCode}
-                    onChange={(e) => setGiftCode(e.target.value)}
+                    onChange={(e) => {
+                      setGiftCode(e.target.value);
+                      setGiftCredit(null);
+                      setGiftError(null);
+                    }}
                     maxLength={30}
                     autoComplete="off"
                     spellCheck={false}

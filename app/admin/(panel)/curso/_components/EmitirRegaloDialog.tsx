@@ -18,6 +18,7 @@ import { issueGiftAction } from "../actions";
 export function EmitirRegaloDialog() {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState<string | null>(null);
+  const [emailSent, setEmailSent] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   function close() {
@@ -29,7 +30,10 @@ export function EmitirRegaloDialog() {
   async function submit(fd: FormData) {
     setError(null);
     const r = await issueGiftAction(null, fd);
-    if (r.ok) setCode(r.data.code);
+    if (r.ok) {
+      setCode(r.data.code);
+      setEmailSent(r.data.emailSent);
+    }
     else setError(r.error);
   }
 
@@ -44,7 +48,9 @@ export function EmitirRegaloDialog() {
           {code ? (
             <div className="flex flex-col gap-5">
               <p className="text-sm text-bone-dim">
-                Regalo emitido por {formatCLP(GIFT_COURSE_AMOUNT_CLP)}. El certificado salió al correo de quien regala.
+                Regalo emitido por {formatCLP(GIFT_COURSE_AMOUNT_CLP)}. {emailSent
+                  ? "El certificado salió al correo de quien regala."
+                  : "No se pudo enviar el certificado por correo: pásale el código a mano."}
               </p>
               <p className="border border-ink-edge px-4 py-3 font-mono text-lg tracking-wider text-gold">{code}</p>
               <div className="flex gap-2">
