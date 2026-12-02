@@ -1319,7 +1319,7 @@ export interface GuideDeliveryCopy {
  */
 export function guideDelivery(
   v: { downloadUrl: string; copy: GuideDeliveryCopy },
-  ctx: BookingFoot & { whatsappUrl: string; bookUrl: string },
+  ctx: BookingFoot & { whatsappUrl: string; bookUrl: string; giftUrl: string },
 ): EmailContent {
   const c = v.copy;
   const quick = c.quickStart ?? [];
@@ -1335,6 +1335,7 @@ ${fine(`Si el botón no abre, copia este link: <a href="${esc(v.downloadUrl)}" s
 ${quick.length ? `${gap(28)}${steps("Por dónde empezar", quick.map((q) => [esc(q.lead), esc(q.body)] as [string, string]))}` : ""}
 ${gap(12)}${p("Guárdalo: el link es tuyo y lo puedes volver a usar cuando quieras.", "0 0 12px")}
 ${p(`Cuando quieras pasar de la teoría a la práctica, puedes ${a("reservar una hora de sala", ctx.bookUrl)} con el mismo equipo de la guía.`, "0 0 12px")}
+${p(`¿Conoces a alguien que quiere aprender a pinchar? ${a("Regálale el Curso de DJ esta Navidad →", ctx.giftUrl)}`, "0 0 12px")}
 ${p(`¿Problemas para abrirla? ${a("Escríbenos por WhatsApp", ctx.whatsappUrl, D.text)} y lo vemos al tiro.`, "0")}`,
     footer: { ...bookingFooter(ctx), reason: "Recibes este correo porque pediste esta guía en fotfstudios.cl." },
   });
@@ -1345,6 +1346,7 @@ ${p(`¿Problemas para abrirla? ${a("Escríbenos por WhatsApp", ctx.whatsappUrl, 
 
 Guárdalo: el link es tuyo y lo puedes volver a usar cuando quieras.
 Cuando quieras practicar con el mismo equipo de la guía, reserva una hora de sala: ${ctx.bookUrl}
+¿Conoces a alguien que quiere aprender a pinchar? Regálale el Curso de DJ esta Navidad: ${ctx.giftUrl}
 ¿Problemas para abrirla? Escríbenos por WhatsApp: ${ctx.whatsappUrl}`;
   return { template: c.templateKey, subject: c.subject, html, text };
 }

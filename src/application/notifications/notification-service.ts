@@ -736,6 +736,7 @@ export class NotificationService {
           ...this.foot(),
           whatsappUrl: this.config.whatsappUrl,
           bookUrl: `${this.config.siteUrl}/reservar?utm_source=email&utm_medium=guia&utm_campaign=sala`,
+          giftUrl: `${this.config.siteUrl}/regala-dj?utm_source=email&utm_medium=guia&utm_campaign=regalo`,
         },
       ),
     });
