@@ -19,7 +19,10 @@ const quote: Quote = {
 
 describe("promo primera reserva — parámetros", () => {
   it("es un 20% sobre la sala, en modo porcentaje, con el motivo 'primera reserva'", () => {
-    expect(FIRST_BOOKING_PROMO.enabled).toBe(true);
+    // Apagada en v0 (programa de referidos): la promo universal dejó de aplicarse en
+    // el checkout público; el 20% ahora es el gancho del referido, aplicado a mano.
+    expect(FIRST_BOOKING_PROMO.enabled).toBe(false);
+    // La forma del descuento se mantiene (el mecanismo sigue vivo para la v1).
     expect(firstBookingDiscountInput()).toEqual({
       target: { kind: "room" },
       mode: "pct",

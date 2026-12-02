@@ -17,8 +17,13 @@
  */
 import type { ManualDiscountInput } from "./manual-discount";
 
+// Apagada desde el programa de referidos v0 (2026-12-02): el 20% dejó de ser
+// universal y pasó a ser el gancho del referido/invitado, que el admin aplica a
+// mano (descuento manual en la consola). El tráfico frío paga precio lleno. El
+// mecanismo queda vivo para la v1 automática; esto es el único interruptor.
+// Ver docs/superpowers/specs/2026-12-02-programa-referidos-v0-design.md.
 export const FIRST_BOOKING_PROMO = {
-  enabled: true,
+  enabled: false,
   pct: 20,
   reason: "primera reserva",
 } as const;
