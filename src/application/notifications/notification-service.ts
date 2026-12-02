@@ -44,6 +44,7 @@ import {
   courseSessionCancelled,
   practiceBooked,
   practiceReleased,
+  practiceGranted,
   practiceMoved,
   ownerPracticeMoved,
   GUIADA,
@@ -1340,6 +1341,14 @@ export class NotificationService {
     } else {
       await this.mailer.send({ to: input.email, ...practiceReleased({ name: input.name, when, hoursLeft: input.hoursLeft, parts: this.parts(input.startsAt, input.endsAt) }, ctx) });
     }
+    return true;
+  }
+
+  /** Horas de práctica SUMADAS por el estudio → al alumno. Solo correo, sin .ics (no hay horario aún). */
+  async notifyPracticeGranted(input: { name: string | null; email: string | null; hours: number; hoursLeft: number }): Promise<boolean> {
+    if (!input.email) return false;
+    const ctx = this.courseCtx();
+    await this.mailer.send({ to: input.email, ...practiceGranted({ name: input.name, hours: input.hours, hoursLeft: input.hoursLeft }, ctx) });
     return true;
   }
 
