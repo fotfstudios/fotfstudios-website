@@ -313,6 +313,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"course_practice_grants": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"enrollment_id": string,"hours": number,"id": string,"reason_id": string,"reason_label": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"enrollment_id": string,"hours": number,"id"?: string,"reason_id": string,"reason_label": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"enrollment_id"?: string,"hours"?: number,"id"?: string,"reason_id"?: string,"reason_label"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "course_practice_grants_enrollment_id_fkey"
+      columns: ["enrollment_id"]
+isOneToOne: false
+      referencedRelation: "course_enrollments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "course_practice_grants_reason_id_fkey"
+      columns: ["reason_id"]
+isOneToOne: false
+      referencedRelation: "course_practice_reasons"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"course_practice_reasons": {
+                  Row: {
+                    "archived_at": string | null,"builtin": boolean,"created_at": string,"id": string,"label": string,"slug": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"builtin"?: boolean,"created_at"?: string,"id"?: string,"label": string,"slug": string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"builtin"?: boolean,"created_at"?: string,"id"?: string,"label"?: string,"slug"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"course_practice_redemptions": {
                   Row: {
                     "created_at": string,"enrollment_id": string,"hours": number,"id": string,"released_at": string | null,"reservation_id": string
@@ -989,7 +1029,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "apply_points":
+            "adjust_practice_hours":
+{ Args: { "p_created_by"?: string,"p_delta": number,"p_enrollment": string,"p_reason": string }; Returns: Json
+                           },
+"apply_points":
 { Args: { "p_amount": number,"p_customer": string,"p_kind": Database["public"]['Enums']["points_entry_kind"],"p_order": string,"p_ref"?: string }; Returns: boolean
                            },
 "apply_reschedule_charge":

@@ -11,7 +11,8 @@ import { fmtPts } from "@/components/cuenta/format";
 import { beatcoinsCampaignRepository, customerDirectory } from "@/src/composition";
 import { CLIENTE_ORDENES, clientesHref, parseClientesSearchParams, type ClienteOrden } from "@/src/domain/admin/clientes-list";
 import { customerLabel } from "@/src/domain/customers/customer-input";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { queueBeatcoinsLaunchAction } from "./actions";
 import { NuevoClienteButton } from "./_components/NuevoClienteButton";
 
@@ -32,7 +33,7 @@ export default async function ClientesPage({
   // Primer chequeo en el servidor de este permiso en todo el sistema: hasta acá
   // solo decidía si se mostraba un enlace. El dueño lo tiene por super_admin; el
   // staff, hasta que él lo habilite en /admin/roles.
-  await requirePermission("customers.manage");
+  if (!(await can("customers.manage"))) return <Forbidden />;
   const query = parseClientesSearchParams(await searchParams);
   const campaign = beatcoinsCampaignRepository();
   const [list, launchAudience, launch] = await Promise.all([

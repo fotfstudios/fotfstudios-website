@@ -7,7 +7,8 @@ import { PageHeader } from "@/components/admin/ui/PageHeader";
 import { btn } from "@/components/admin/ui/styles";
 import { adminRepository } from "@/src/composition";
 import { describeTaxDocs } from "@/src/domain/tax/tax-doc-steps";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "SII — Admin", robots: { index: false } };
@@ -19,7 +20,7 @@ export const metadata = { title: "SII — Admin", robots: { index: false } };
  * acá solo lo que falta.
  */
 export default async function SiiPage() {
-  await requirePermission("reservations.boleta");
+  if (!(await can("reservations.boleta"))) return <Forbidden />;
   const groups = await adminRepository().pendingTaxDocsQueue();
   const now = new Date().toISOString();
   const pending = groups

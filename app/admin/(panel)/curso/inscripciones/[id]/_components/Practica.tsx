@@ -6,6 +6,7 @@ import { MoverPracticaDialog } from "@/components/admin/MoverPracticaDialog";
 import { practiceHoursLabel } from "@/src/domain/course/practice";
 import { courseDayAction, movePracticeAction, releasePracticeAction } from "../../../actions";
 import { AgendarPracticaDialog } from "./AgendarPracticaDialog";
+import { AjustarPracticaDialog } from "./AjustarPracticaDialog";
 
 /**
  * Las horas de práctica libre, como saldo. No se pre-bloquean: se materializan
@@ -19,6 +20,8 @@ export function Practica({
   tz,
   studentName,
   studentEmail,
+  reasons,
+  canGrant,
 }: {
   enrollmentId: string;
   total: number;
@@ -35,6 +38,8 @@ export function Practica({
   tz: string;
   studentName: string | null;
   studentEmail: string | null;
+  reasons: { id: string; label: string }[];
+  canGrant: boolean;
 }) {
   const libres = Math.max(0, total - redeemed);
   const vivas = redemptions.filter((r) => !r.releasedAt);
@@ -99,6 +104,12 @@ export function Practica({
               ? "Le queda media hora: no alcanza para una práctica (mínimo 1 hora). Puede sumarla alargando una agendada."
               : "Ya usó todas sus horas."}
         </p>
+      )}
+
+      {canGrant && (
+        <div className="mt-5 border-t hairline pt-5">
+          <AjustarPracticaDialog enrollmentId={enrollmentId} reasons={reasons} />
+        </div>
       )}
     </Card>
   );

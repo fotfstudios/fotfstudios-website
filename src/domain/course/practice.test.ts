@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { isPracticeHours, practiceDurations, practiceHoursLabel } from "./practice";
+import {
+  isPracticeAdjustHours,
+  isPracticeHours,
+  PRACTICE_GRANT_MAX,
+  practiceDurations,
+  practiceHoursLabel,
+  signedDelta,
+} from "./practice";
 
 describe("isPracticeHours", () => {
   it.each([1, 1.5, 2, 6])("acepta %s", (h) => expect(isPracticeHours(h)).toBe(true));
@@ -24,4 +31,20 @@ describe("practiceHoursLabel", () => {
     expect(practiceHoursLabel(2)).toBe("2 horas");
     expect(practiceHoursLabel(0.5)).toBe("0,5 horas");
   });
+});
+
+describe("isPracticeAdjustHours", () => {
+  it.each([1, 12])("acepta %s", (n) => expect(isPracticeAdjustHours(n)).toBe(true));
+  it.each([0, 13, 1.5, NaN])("rechaza %s", (n) => expect(isPracticeAdjustHours(n)).toBe(false));
+});
+
+describe("signedDelta", () => {
+  it("sumar da positivo y quitar negativo", () => {
+    expect(signedDelta("sumar", 3)).toBe(3);
+    expect(signedDelta("quitar", 3)).toBe(-3);
+  });
+});
+
+describe("PRACTICE_GRANT_MAX", () => {
+  it("es 12 horas por operación", () => expect(PRACTICE_GRANT_MAX).toBe(12));
 });

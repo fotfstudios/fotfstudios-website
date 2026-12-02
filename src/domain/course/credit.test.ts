@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canEnrollFromTrialCredit,
   canExtendCredit,
   creditDiscount,
   creditExpiryFrom,
@@ -114,5 +115,12 @@ describe("trialCreditState", () => {
   });
   it("se extiende lo vigente y lo vencido, no lo usado ni lo anulado", () => {
     expect(["vigente", "vencido", "usado", "anulado"].map((s) => canExtendCredit(s as never))).toEqual([true, true, false, false]);
+  });
+});
+
+describe("canEnrollFromTrialCredit", () => {
+  it("ofrece inscribir con crédito vigente o vencido, no con usado ni anulado", () => {
+    expect(["vigente", "vencido", "usado", "anulado"].map((s) => canEnrollFromTrialCredit(s as never)))
+      .toEqual([true, true, false, false]);
   });
 });

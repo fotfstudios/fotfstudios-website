@@ -3,7 +3,8 @@ import { EmptyState } from "@/components/admin/ui/EmptyState";
 import { PageHeader } from "@/components/admin/ui/PageHeader";
 import { parseSolicitudesSearchParams, solicitudesHref } from "@/src/domain/admin/curso-solicitudes-list";
 import { courseRepository } from "@/src/composition";
-import { requirePermission } from "@/src/infrastructure/auth/require-admin";
+import { can } from "@/src/infrastructure/auth/require-admin";
+import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { Pagination } from "@/components/admin/ui/Pagination";
 import { SolicitudesTable } from "./_components/SolicitudesTable";
 import { Tabs } from "./_components/Tabs";
@@ -16,8 +17,7 @@ export default async function SolicitudesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePermission("course.manage");
-
+  if (!(await can("course.manage"))) return <Forbidden />;
   const query = parseSolicitudesSearchParams(await searchParams);
   const list = await courseRepository().listLeads(query);
 

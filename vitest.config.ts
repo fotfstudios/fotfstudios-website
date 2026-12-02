@@ -10,7 +10,7 @@ export default defineConfig({
   // componentes con react-dom/server necesitan que Vite lo transforme.
   oxc: { jsx: { runtime: "automatic" } },
   test: {
-    include: ["src/**/*.test.ts", "lib/**/*.test.ts", "components/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "lib/**/*.test.ts", "components/**/*.test.ts", "app/**/*.test.ts"],
     environment: "node",
   },
 });
