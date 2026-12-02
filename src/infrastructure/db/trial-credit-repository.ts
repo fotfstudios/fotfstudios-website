@@ -39,6 +39,8 @@ export class SupabaseTrialCreditRepository implements TrialCreditRepository {
         "id, email, amount_clp, expires_at, followup_sent_at, expiry_reminder_sent_at, reservations!course_credits_source_reservation_id_fkey(ends_at, customer_name)",
       )
       .is("consumed_order_id", null)
+      // Los regalos (code) no son créditos de prueba: sin avisos de seguimiento/vencimiento.
+      .is("code", null)
       .is("voided_at", null)
       .gt("expires_at", new Date().toISOString())
       .or("followup_sent_at.is.null,expiry_reminder_sent_at.is.null");

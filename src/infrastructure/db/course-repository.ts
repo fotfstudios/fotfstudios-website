@@ -915,6 +915,8 @@ export class SupabaseCourseRepository
       .select("id, email, amount_clp, expires_at, consumed_order_id")
       .eq("email", email.toLowerCase())
       .is("consumed_order_id", null)
+      // Un regalo (code) solo se alcanza por código, nunca por email del comprador.
+      .is("code", null)
       // Una prueba devuelta entera anula su crédito (mark_refunded).
       .is("voided_at", null)
       .gt("expires_at", new Date().toISOString())
@@ -933,6 +935,8 @@ export class SupabaseCourseRepository
       .select(
         "id, email, amount_clp, expires_at, consumed_order_id, voided_at, extended_count, source_reservation_id, reservations!course_credits_source_reservation_id_fkey(starts_at, customer_name)",
       )
+      // Los regalos (code) no son créditos de prueba.
+      .is("code", null)
       .order("issued_at", { ascending: false })
       .limit(limit);
     if (error) throw new Error(error.message);

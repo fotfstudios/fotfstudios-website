@@ -5,11 +5,16 @@
 import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SupabaseCourseRepository } from "./course-repository";
+import { SupabaseTrialCreditRepository } from "./trial-credit-repository";
 import { createServiceClient } from "./supabase-client";
 
 const DB_URL = process.env.SUPABASE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54422/postgres";
 const pg = new Client({ connectionString: DB_URL });
 const repo = new SupabaseCourseRepository(
+  createServiceClient(process.env.SUPABASE_URL ?? "http://127.0.0.1:54421", process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""),
+);
+
+const trialRepo = new SupabaseTrialCreditRepository(
   createServiceClient(process.env.SUPABASE_URL ?? "http://127.0.0.1:54421", process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""),
 );
 
@@ -99,5 +104,50 @@ describe("SupabaseCourseRepository.issueGift / creditByCode", () => {
     const voided = await repo.creditByCode(INPUT.code);
     expect(voided?.voidedAt).not.toBeNull();
     expect(new Date(voided!.expiresAt).getTime()).toBeLessThan(Date.now());
+  });
+});
+
+describe("un regalo no es un crédito de prueba (lecturas por email)", () => {
+  const BUYER = "comprador@e.cl";
+  const gift = () =>
+    repo.issueGift({
+      code: "REGALO-ZZZZ-YYYY-XXXX",
+      amountClp: 249990,
+      expiresAt: new Date(EXPIRES),
+      buyerEmail: "Comprador@E.cl",
+      buyerName: "Ana",
+      recipientName: "Luis",
+      message: "Feliz cumple",
+    });
+  /** Crédito de prueba real: sin código, mismo email. */
+  const trialCredit = () =>
+    pg.query(
+      "insert into course_credits (email, amount_clp, expires_at) values ($1, 19990, $2::timestamptz)",
+      [BUYER, EXPIRES],
+    );
+
+  it("applicableCredit(email del comprador) ignora el regalo y sigue devolviendo una prueba real", async () => {
+    await gift();
+    expect(await repo.applicableCredit(BUYER)).toBeNull();
+    await trialCredit();
+    const credit = await repo.applicableCredit(BUYER);
+    expect(credit).not.toBeNull();
+    expect(credit?.amountClp).toBe(19990);
+  });
+
+  it("listTrialCredits no lista el regalo pero sí la prueba", async () => {
+    await gift();
+    await trialCredit();
+    const rows = await repo.listTrialCredits();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].amountClp).toBe(19990);
+  });
+
+  it("liveCandidates no incluye el regalo pero sí la prueba", async () => {
+    await gift();
+    await trialCredit();
+    const rows = await trialRepo.liveCandidates();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].amount).toBe(19990);
   });
 });

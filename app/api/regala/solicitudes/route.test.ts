@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   allowed: true,
   hit: vi.fn(),
-  capture: vi.fn(async (_a?: unknown) => undefined),
-  notifyGiftLead: vi.fn(async (_a?: unknown) => undefined),
+  capture: vi.fn<(a?: unknown) => Promise<void>>(),
+  notifyGiftLead: vi.fn<(a?: unknown) => Promise<void>>(),
 }));
 
 vi.mock("@/src/composition", () => ({
