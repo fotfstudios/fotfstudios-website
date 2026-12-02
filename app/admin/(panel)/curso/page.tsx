@@ -19,6 +19,7 @@ import { formatCLP } from "@/src/domain/money/money";
 import { can } from "@/src/infrastructure/auth/require-admin";
 import { Forbidden } from "@/components/admin/ui/Forbidden";
 import { issueTrialCreditAction } from "./actions";
+import { EmitirRegaloDialog } from "./_components/EmitirRegaloDialog";
 import { TrialsTable } from "./_components/TrialsTable";
 import { PRECIOS } from "@/lib/curso-content";
 
@@ -37,6 +38,7 @@ function serverNowMs() {
  */
 export default async function CursoPage() {
   if (!(await can("course.manage"))) return <Forbidden />;
+  const canBilling = await can("course.billing");
   const repo = courseRepository();
   const [programas, pruebas] = await Promise.all([
     repo.listLivePrograms(),
@@ -148,7 +150,11 @@ export default async function CursoPage() {
           ) : (
             <EmptyState size="compact" title="Sin pruebas todavía" hint="Las pruebas pagadas aparecen acá con su crédito." />
           )}
-          <details className="mt-6 border-t hairline pt-4">
+          <div className="mt-6 flex items-center justify-between gap-4 border-t hairline pt-4">
+            <p className="text-sm text-bone-dim">Regalo del curso: genera el código y manda el certificado al comprador.</p>
+            {canBilling && <EmitirRegaloDialog />}
+          </div>
+          <details className="mt-4 border-t hairline pt-4">
             <summary className="label-sm cursor-pointer text-bone-quiet hover:text-bone">
               Registrar una prueba antigua (agendada como ensayo)
             </summary>
