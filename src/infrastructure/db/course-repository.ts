@@ -713,6 +713,31 @@ export class SupabaseCourseRepository
     if (error) throw new Error(error.message);
   }
 
+  async adjustPracticeHours(
+    enrollmentId: string,
+    input: { delta: number; reason: string; createdBy: string | null },
+  ): Promise<{ total: number }> {
+    const { data, error } = await this.db.rpc("adjust_practice_hours", {
+      p_enrollment: enrollmentId,
+      p_delta: input.delta,
+      p_reason: input.reason,
+      ...(input.createdBy ? { p_created_by: input.createdBy } : {}),
+    });
+    if (error) throw new Error(error.message);
+    return { total: Number((data as { total: number }).total) };
+  }
+
+  async listPracticeReasons(): Promise<{ id: string; label: string }[]> {
+    const { data, error } = await this.db
+      .from("course_practice_reasons")
+      .select("id, label")
+      .is("archived_at", null)
+      .order("builtin", { ascending: false })
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((r) => ({ id: r.id, label: r.label }));
+  }
+
   async movePractice(reservationId: string, startsAt: string, createdBy: string | null, hours?: number) {
     const { data, error } = await this.db.rpc("move_practice_reservation", {
       p_reservation: reservationId,

@@ -134,10 +134,18 @@ jobs:
         run: npx supabase link --project-ref "$SUPABASE_PROJECT_ID"
         env:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+      # --include-all: apply pending migrations even when an earlier-DATED one is
+      # still behind a later-dated already-applied one. Needed because
+      # 20261106120000_orders_atribucion.sql was merged backdated (#321, after
+      # 20261109120000 had already applied), so a plain `db push` refuses the
+      # whole batch ("insert before the last migration… rerun with --include-all")
+      # and silently skips the gated prod migrate below. Safe to keep on:
+      # scripts/check-migration-order.mjs now blocks any NEW backdated migration at
+      # PR time (#337), so this only ever applies already-reviewed migrations.
       - name: Plan (dry run)
-        run: npx supabase db push --linked --dry-run
+        run: npx supabase db push --linked --include-all --dry-run
       - name: Apply pending migrations to staging
-        run: npx supabase db push --linked --yes
+        run: npx supabase db push --linked --include-all --yes
       - name: Verify staging ledger matches repo
         run: npx supabase migration list --linked
 
@@ -177,11 +185,13 @@ jobs:
         env:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
       # Log the exact set of migrations that would apply — visible in the run
-      # before the real push writes anything.
+      # before the real push writes anything. --include-all for the same reason
+      # as the staging job above: tolerate the one backdated migration
+      # (orders_atribucion), with new backdated migrations blocked at PR time.
       - name: Plan (dry run)
-        run: npx supabase db push --linked --dry-run
+        run: npx supabase db push --linked --include-all --dry-run
       - name: Apply pending migrations to prod
-        run: npx supabase db push --linked --yes
+        run: npx supabase db push --linked --include-all --yes
       # Parity log: confirm the remote ledger now matches the repo's migrations
       # (Local vs Remote columns) — recommended by the Supabase "Managing
       # Environments" guide after a db push.

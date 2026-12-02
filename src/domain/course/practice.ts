@@ -25,3 +25,19 @@ export function practiceDurations(max: number): number[] {
 export function practiceHoursLabel(h: number): string {
   return `${h.toLocaleString("es-CL")} ${h === 1 ? "hora" : "horas"}`;
 }
+
+/** Máximo de horas por operación de ajuste (otorgar/quitar). La RPC lo aplica también. */
+export const PRACTICE_GRANT_MAX = 12;
+
+/**
+ * ¿`n` es una cantidad válida para un ajuste de horas del admin? Entero de 1 a
+ * `PRACTICE_GRANT_MAX`: es magnitud (siempre positiva); el signo lo da `signedDelta`.
+ */
+export function isPracticeAdjustHours(n: number): boolean {
+  return Number.isInteger(n) && n >= 1 && n <= PRACTICE_GRANT_MAX;
+}
+
+/** Delta con signo para un ajuste: `hours` si se suma, `-hours` si se quita. */
+export function signedDelta(direction: "sumar" | "quitar", hours: number): number {
+  return direction === "quitar" ? -hours : hours;
+}

@@ -245,6 +245,17 @@ export interface CourseEnrollmentRepository {
   /** Cancela una práctica y devuelve la hora al saldo. Idempotente. */
   releasePracticeHours(reservationId: string): Promise<void>;
   /**
+   * Suma (+) o corrige (−) las horas de práctica de una inscripción pagada (RPC
+   * `adjust_practice_hours`). Deja el rastro en `course_practice_grants`. El error crudo del
+   * RPC (`practica_*`) sube tal cual para que el caller lo traduzca.
+   */
+  adjustPracticeHours(
+    enrollmentId: string,
+    input: { delta: number; reason: string; createdBy: string | null },
+  ): Promise<{ total: number }>;
+  /** Motivos vigentes (sin archivar): los fijos primero, luego los libres por antigüedad. */
+  listPracticeReasons(): Promise<{ id: string; label: string }[]>;
+  /**
    * Mueve una práctica a otro horario (RPC `move_practice_reservation`). Sin `hours`
    * conserva la duración; con `hours` la cambia y el saldo absorbe la diferencia
    * (alargar descuenta, acortar devuelve). El error crudo del RPC sube tal cual.
