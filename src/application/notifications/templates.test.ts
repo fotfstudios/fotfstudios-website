@@ -1289,6 +1289,14 @@ describe("giftCertificate", () => {
     expect(m.html).toContain(`href="${base.whatsappUrl}"`);
   });
 
+  it("pie compartido: dirección, Maps e Instagram cuando se pasan", () => {
+    const m = giftCertificate(base, { address: "Calle 1, Viña del Mar", mapsUrl: "https://maps.example/x", instagramUrl: "https://instagram.com/fotf" });
+    expect(m.html).toContain("Calle 1, Viña del Mar");
+    expect(m.html).toContain('href="https://maps.example/x"');
+    expect(m.html).toContain('href="https://instagram.com/fotf"');
+    expect(m.html.match(/<td align="center" bgcolor="#ff4d1d"/gi)).toHaveLength(1);
+  });
+
   it("sin mensaje: no deja un hueco vacío", () => {
     const m = giftCertificate(base);
     expect(m.html).toContain("Ana Pérez");

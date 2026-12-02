@@ -71,6 +71,12 @@ const courseFooter = (ctx: BookingFoot & { address?: string; mapsUrl?: string; w
   reason: "Recibes este correo porque estás en el Curso de DJ de FOTF Studios.",
 });
 
+/** Pie del certificado de regalo: lo recibe el comprador, que lo imprime o reenvía; lleva dirección y mapa. */
+const giftFooter = (ctx: BookingFoot & { address?: string; mapsUrl?: string; whatsappUrl?: string }, recipientName: string): FooterCtx => ({
+  ...bookingFooter(ctx),
+  reason: `Recibes este correo porque compraste el regalo del Curso de DJ de FOTF Studios para ${esc(recipientName)}. Reenvíalo o imprímelo para entregarlo.`,
+});
+
 /** Pie de quien pidió info o se inscribió y todavía no confirma (solicitud, link de pago, anulada). */
 const leadFooter = (ctx: BookingFoot & { address?: string; mapsUrl?: string; whatsappUrl?: string }): FooterCtx => ({
   ...bookingFooter(ctx),
@@ -1600,7 +1606,7 @@ export function giftCertificate(v: {
   message?: string;
   expiresAt: Date;
   whatsappUrl: string;
-}): EmailContent {
+}, ctx: BookingFoot & { address?: string; mapsUrl?: string } = {}): EmailContent {
   const expiry = DateTime.fromJSDate(v.expiresAt, { zone: "America/Santiago" }).setLocale("es").toFormat("d 'de' LLLL 'de' yyyy");
   const message = v.message?.trim();
   const html = dsShell({
@@ -1617,10 +1623,7 @@ ${message ? `${callout(`Mensaje de ${esc(v.buyerName)}`, esc(message))}${gap(24)
 ${gap(24)}${codeBox("Tu código de regalo", esc(v.code), { size: 24, note: "Muéstralo al canjear. Se usa una sola vez." })}
 ${gap(28)}${cta("Canjéalo por WhatsApp", v.whatsappUrl)}
 ${fine(`Escríbenos por WhatsApp con tu código y coordinamos tu primera clase. Válido hasta el ${esc(expiry)}.`)}`,
-    footer: {
-      whatsappUrl: v.whatsappUrl,
-      reason: `Recibes este correo porque compraste el regalo del Curso de DJ de FOTF Studios para ${esc(v.recipientName)}. Reenvíalo o imprímelo para entregarlo.`,
-    },
+    footer: giftFooter({ ...ctx, whatsappUrl: v.whatsappUrl }, v.recipientName),
   });
   const text = `Te regalaron el Curso de DJ.\nPara: ${v.recipientName}\nDe: ${v.buyerName}${message ? `\nMensaje: ${message}` : ""}\nRegalo: Curso de DJ (clases 1:1 en Viña del Mar)\nCódigo: ${v.code}\nVence: ${expiry}\nCanjéalo por WhatsApp: ${v.whatsappUrl}`;
   return { template: "giftCertificate", subject: "🎁 Te regalaron el Curso de DJ", html, text };

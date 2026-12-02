@@ -940,7 +940,7 @@ export class NotificationService {
   ): Promise<void> {
     await this.mailer.send({
       to: toEmail,
-      ...giftCertificate({ ...v, whatsappUrl: this.config.whatsappUrl }),
+      ...giftCertificate({ ...v, whatsappUrl: this.config.whatsappUrl }, this.foot()),
     });
   }
 
