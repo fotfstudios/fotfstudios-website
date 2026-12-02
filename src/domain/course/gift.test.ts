@@ -9,9 +9,12 @@ import {
 } from "./gift";
 
 describe("generateGiftCode", () => {
-  it("cumple el formato REGALO-XXXX", () => {
+  it("cumple el formato REGALO-XXXX-XXXX-XXXX", () => {
     for (let i = 0; i < 200; i++) {
-      expect(generateGiftCode()).toMatch(GIFT_CODE_RE);
+      const code = generateGiftCode();
+      expect(code).toMatch(GIFT_CODE_RE);
+      expect(code.split("-")).toHaveLength(4);
+      expect(code.split("-").slice(1).every((g) => g.length === 4)).toBe(true);
     }
   });
 
@@ -22,24 +25,28 @@ describe("generateGiftCode", () => {
     expect(GIFT_CODE_ALPHABET).not.toMatch(/[0O1I]/);
   });
 
-  it("es determinista con una fuente de aleatoriedad inyectada", () => {
-    expect(generateGiftCode(() => 0)).toBe("REGALO-AAAA");
-    expect(generateGiftCode(() => 0.999999)).toBe("REGALO-9999");
-    const a = generateGiftCode(() => 0.5);
-    expect(generateGiftCode(() => 0.5)).toBe(a);
+  it("es determinista con un randInt inyectado", () => {
+    expect(generateGiftCode(() => 0)).toBe("REGALO-AAAA-AAAA-AAAA");
+    expect(generateGiftCode((max) => max - 1)).toBe("REGALO-9999-9999-9999");
+    let n = 0;
+    const seq = () => n++ % GIFT_CODE_ALPHABET.length;
+    expect(generateGiftCode(seq)).toBe("REGALO-ABCD-EFGH-JKLM");
   });
 });
 
 describe("isGiftCode", () => {
-  it("acepta un código válido", () => {
-    expect(isGiftCode("REGALO-7K2M")).toBe(true);
+  it("acepta un código válido de 3 grupos", () => {
+    expect(isGiftCode("REGALO-7K2M-X9QP-ABCD")).toBe(true);
   });
-  it("rechaza minúsculas, largos incorrectos y caracteres ambiguos", () => {
-    expect(isGiftCode("regalo-x")).toBe(false);
-    expect(isGiftCode("REGALO-7K2")).toBe(false);
-    expect(isGiftCode("REGALO-7K2M9")).toBe(false);
-    expect(isGiftCode("REGALO-0O1I")).toBe(false);
-    expect(isGiftCode("XREGALO-7K2M")).toBe(false);
+  it("rechaza el formato viejo de 1 grupo y códigos malformados", () => {
+    expect(isGiftCode("REGALO-7K2M")).toBe(false);
+    expect(isGiftCode("regalo-7k2m-x9qp-abcd")).toBe(false);
+    expect(isGiftCode("REGALO-7K2M-X9QP")).toBe(false);
+    expect(isGiftCode("REGALO-7K2M-X9QP-ABCD-WXYZ")).toBe(false);
+    expect(isGiftCode("REGALO-7K2M-X9QP-ABC")).toBe(false);
+    expect(isGiftCode("REGALO-7K2M-X9QP-0O1I")).toBe(false);
+    expect(isGiftCode("REGALO-7K2MX9QPABCD")).toBe(false);
+    expect(isGiftCode("XREGALO-7K2M-X9QP-ABCD")).toBe(false);
   });
 });
 

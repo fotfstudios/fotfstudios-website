@@ -1,33 +1,42 @@
-// Regala el Curso de DJ — dominio puro del código de regalo (sin IO).
+// Regala el Curso de DJ — dominio del código de regalo (sin estado propio).
+import { randomInt } from "node:crypto";
 
 /** Alfabeto sin ambigüedad: sin 0/O ni 1/I, para que se pueda dictar o copiar sin errores. */
 export const GIFT_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 const GIFT_CODE_PREFIX = "REGALO-";
-const GIFT_CODE_LENGTH = 4;
+const GIFT_CODE_GROUPS = 3;
+const GIFT_CODE_GROUP_LENGTH = 4;
 
-/** Formato `REGALO-XXXX`. La unicidad real la garantiza la DB, no este módulo. */
+/**
+ * Formato `REGALO-XXXX-XXXX-XXXX` (~59 bits). El código es una credencial que
+ * desbloquea el curso, por eso la entropía es alta. La unicidad real la
+ * garantiza la DB, no este módulo.
+ */
+const group = `[${GIFT_CODE_ALPHABET}]{${GIFT_CODE_GROUP_LENGTH}}`;
 export const GIFT_CODE_RE = new RegExp(
-  `^REGALO-[${GIFT_CODE_ALPHABET}]{${GIFT_CODE_LENGTH}}$`,
+  `^REGALO(?:-${group}){${GIFT_CODE_GROUPS}}$`,
 );
 
 /** Precio del curso al regalarlo (CLP). */
 export const GIFT_COURSE_AMOUNT_CLP = 249990;
 
 /**
- * Genera un código `REGALO-XXXX`. `rand` es inyectable (devuelve [0, 1)) para que
- * los tests sean deterministas; en producción se usa Math.random.
+ * Genera un código de regalo con CSPRNG (node:crypto randomInt). `randInt(max)`
+ * es inyectable (devuelve un entero en [0, max)) para tests deterministas.
  */
-export function generateGiftCode(rand: () => number = Math.random): string {
-  let suffix = "";
-  for (let i = 0; i < GIFT_CODE_LENGTH; i++) {
-    const idx = Math.min(
-      GIFT_CODE_ALPHABET.length - 1,
-      Math.floor(rand() * GIFT_CODE_ALPHABET.length),
-    );
-    suffix += GIFT_CODE_ALPHABET[idx];
+export function generateGiftCode(
+  randInt: (max: number) => number = (max) => randomInt(max),
+): string {
+  const groups: string[] = [];
+  for (let g = 0; g < GIFT_CODE_GROUPS; g++) {
+    let chunk = "";
+    for (let i = 0; i < GIFT_CODE_GROUP_LENGTH; i++) {
+      chunk += GIFT_CODE_ALPHABET[randInt(GIFT_CODE_ALPHABET.length)];
+    }
+    groups.push(chunk);
   }
-  return GIFT_CODE_PREFIX + suffix;
+  return GIFT_CODE_PREFIX + groups.join("-");
 }
 
 export function isGiftCode(s: string): boolean {
