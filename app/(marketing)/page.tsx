@@ -8,6 +8,7 @@ import Como from "@/components/sections/Como";
 import Precio from "@/components/sections/Precio";
 import Ubicacion from "@/components/sections/Ubicacion";
 import Curso from "@/components/sections/Curso";
+import RegaloCrossSell from "@/components/sections/RegaloCrossSell";
 import { CURSO_ABIERTO } from "@/lib/flags";
 import CierreCTA from "@/components/sections/CierreCTA";
 import Footer from "@/components/Footer";
@@ -93,6 +94,7 @@ export default function Home() {
         <Precio />
         <Ubicacion />
         {CURSO_ABIERTO && <Curso />}
+        <RegaloCrossSell placement="home" />
         <Ticker reverse />
         <CierreCTA />
       </main>

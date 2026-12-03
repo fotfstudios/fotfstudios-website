@@ -37,6 +37,7 @@ import {
   seatsTaken,
 } from "@/src/domain/course/course";
 import { type CourseCredit, creditDiscount, creditExpiryFrom, isCreditApplicable } from "@/src/domain/course/credit";
+import type { GiftMeta } from "@/src/domain/course/gift";
 import type { CourseSessionPlan } from "@/src/domain/course/sessions";
 import type { Database } from "./database.types";
 import { retryOnDeadlock } from "./rpc-retry";
@@ -851,6 +852,59 @@ export class SupabaseCourseRepository
   }
 
   /**
+   * Emite un crédito-regalo (RPC issue_course_gift): identificado por `code`, sin
+   * reserva de origen, a nombre (email) del comprador. El código lo genera el
+   * dominio (generateGiftCode); la unicidad la impone la DB.
+   */
+  async issueGift(input: {
+    code: string;
+    amountClp: number;
+    expiresAt: Date;
+    buyerEmail: string;
+    buyerName: string;
+    recipientName: string;
+    message?: string;
+  }): Promise<CourseCredit & { code: string }> {
+    const gift: GiftMeta = {
+      buyerEmail: input.buyerEmail,
+      buyerName: input.buyerName,
+      recipientName: input.recipientName,
+      ...(input.message ? { message: input.message } : {}),
+    };
+    const { data, error } = await this.db.rpc("issue_course_gift", {
+      p_code: input.code,
+      p_amount: input.amountClp,
+      p_expires_at: input.expiresAt.toISOString(),
+      p_gift: { ...gift },
+    });
+    if (error) throw new Error(error.message);
+    return { ...toCredit(data), code: data.code ?? input.code };
+  }
+
+  /**
+   * El regalo por su código, sin filtrar por estado: devuelve también el consumido,
+   * anulado o vencido para que la capa de canje decida y explique el rechazo.
+   */
+  async creditByCode(
+    code: string,
+  ): Promise<(CourseCredit & { code: string; gift: GiftMeta; consumedAt: string | null; voidedAt: string | null }) | null> {
+    const { data, error } = await this.db
+      .from("course_credits")
+      .select("id, email, amount_clp, expires_at, consumed_order_id, consumed_at, voided_at, code, gift")
+      .eq("code", code)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data?.code || !data.gift) return null;
+    return {
+      ...toCredit(data),
+      code: data.code,
+      gift: data.gift as unknown as GiftMeta,
+      consumedAt: data.consumed_at,
+      voidedAt: data.voided_at,
+    };
+  }
+
+  /**
    * El crédito vigente de este email. Se filtra en la DB por lo barato (sin
    * consumir, no vencido) y se confirma con la regla del dominio, que es la
    * única fuente de "aplicable".
@@ -861,6 +915,8 @@ export class SupabaseCourseRepository
       .select("id, email, amount_clp, expires_at, consumed_order_id")
       .eq("email", email.toLowerCase())
       .is("consumed_order_id", null)
+      // Un regalo (code) solo se alcanza por código, nunca por email del comprador.
+      .is("code", null)
       // Una prueba devuelta entera anula su crédito (mark_refunded).
       .is("voided_at", null)
       .gt("expires_at", new Date().toISOString())
@@ -879,6 +935,8 @@ export class SupabaseCourseRepository
       .select(
         "id, email, amount_clp, expires_at, consumed_order_id, voided_at, extended_count, source_reservation_id, reservations!course_credits_source_reservation_id_fkey(starts_at, customer_name)",
       )
+      // Los regalos (code) no son créditos de prueba.
+      .is("code", null)
       .order("issued_at", { ascending: false })
       .limit(limit);
     if (error) throw new Error(error.message);

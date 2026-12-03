@@ -20,6 +20,7 @@ import DsTestimonios from "./_components/DsTestimonios";
 import DsLecturas from "./_components/DsLecturas";
 import DsComoFunciona from "./_components/DsComoFunciona";
 import DsPrecios from "./_components/DsPrecios";
+import DsRegalo from "./_components/DsRegalo";
 import DsReserva from "./_components/DsReserva";
 import DsFaq from "./_components/DsFaq";
 import DsNovedades from "./_components/DsNovedades";
@@ -195,6 +196,7 @@ export default function CursoDjPage() {
           <DsComoFunciona />
           <DsPrecios />
           <DsReserva />
+          <DsRegalo />
           <DsTestimonios />
           <DsFaq />
           <DsLecturas />

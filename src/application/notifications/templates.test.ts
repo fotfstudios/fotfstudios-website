@@ -2,7 +2,7 @@ import { EMPTY_ATTRIBUTION } from "@/src/domain/course/attribution";
 import { describe, expect, it } from "vitest";
 import { TRANSFER } from "@/lib/site";
 import { beatcoinsDigest, beatcoinsExpired, beatcoinsExpiring, beatcoinsLaunch, campaignUrl } from "./templates";
-import { applicantConfirmation, courseEnrollmentCancelled, courseSessionReminder, courseEnrollmentPaid, courseEnrollmentPending, courseReviewRequest, ownerCoursePaid, ownerNewCourseLead, bookingHeldPending, bookingPaymentPending, bookingPaymentReminder, courseEnrollmentRefunded, ownerDuplicatePayment, courseSessionsScheduled, courseSessionMoved, courseSessionCancelled, practiceBooked, practiceReleased, customerCourtesyCancelled, customerHoldExpired, customerPaymentNoSlot, customerReminder, customerReschedule, customerRescheduleFailed, customerAccessCode, customerCancellation, customerConfirmation, customerCourtesyConfirmation, customerPointsBalance, guideDelivery, nurtureTip, nurtureTrial, nurtureCourse, nurtureCheckIn, ownerNewApplication, ownerNotification, ownerTrialRescheduled, trialRescheduled, practiceMoved, ownerPracticeMoved } from "./templates";
+import { applicantConfirmation, courseEnrollmentCancelled, courseSessionReminder, courseEnrollmentPaid, courseEnrollmentPending, giftCertificate, courseReviewRequest, ownerCoursePaid, ownerNewCourseLead, bookingHeldPending, bookingPaymentPending, bookingPaymentReminder, courseEnrollmentRefunded, ownerDuplicatePayment, courseSessionsScheduled, courseSessionMoved, courseSessionCancelled, practiceBooked, practiceReleased, customerCourtesyCancelled, customerHoldExpired, customerPaymentNoSlot, customerReminder, customerReschedule, customerRescheduleFailed, customerAccessCode, customerCancellation, customerConfirmation, customerCourtesyConfirmation, customerPointsBalance, guideDelivery, nurtureTip, nurtureTrial, nurtureCourse, nurtureCheckIn, ownerNewApplication, ownerNotification, ownerTrialRescheduled, trialRescheduled, practiceMoved, ownerPracticeMoved } from "./templates";
 
 const links = {
   statusUrl: "https://www.fotfstudios.cl/reserva/estado?b=o1",
@@ -391,7 +391,7 @@ describe("bitácora: cada plantilla se identifica con su propio nombre", () => {
   it("guideDelivery se identifica con su nombre más el slug de la guía", () => {
     const m = guideDelivery(
       { downloadUrl: "https://x.example/d", copy: { ...GUIDE_KEY_COPY, templateKey: "guideDelivery:guia-dj" } },
-      { whatsappUrl: "https://wa.me/1", bookUrl: "https://www.fotfstudios.cl/reservar" },
+      { whatsappUrl: "https://wa.me/1", bookUrl: "https://www.fotfstudios.cl/reservar", giftUrl: "https://www.fotfstudios.cl/regala-dj" },
     );
     expect(m.template).toMatch(/^guideDelivery:[a-z0-9-]+$/);
     // Así `like 'guideDelivery%'` sigue trayendo todas las entregas de una sola vez.
@@ -673,6 +673,7 @@ describe("customerRescheduleFailed — kept distingue reserva viva de reserva ca
 describe("guideDelivery — la entrega de una guía", () => {
   const wa = "https://wa.me/56962803298";
   const book = "https://www.fotfstudios.cl/reservar";
+  const gift = "https://www.fotfstudios.cl/regala-dj";
   const url = "https://www.fotfstudios.cl/guia-dj/descarga/" + "a".repeat(48);
   const GUIDE_COPY = {
     templateKey: "guideDelivery:guia-dj",
@@ -684,7 +685,7 @@ describe("guideDelivery — la entrega de una guía", () => {
     name: "Guía de iniciación al DJing",
   };
   const deliver = (downloadUrl = url, copy = GUIDE_COPY) =>
-    guideDelivery({ downloadUrl, copy }, { whatsappUrl: wa, bookUrl: book });
+    guideDelivery({ downloadUrl, copy }, { whatsappUrl: wa, bookUrl: book, giftUrl: gift });
 
   it("asunto nombra la guía y el PDF; el link va como botón Y como texto en ambas versiones", () => {
     const m = deliver();
@@ -712,9 +713,17 @@ describe("guideDelivery — la entrega de una guía", () => {
     expect(m.html).not.toContain('b="2"');
   });
 
-  it("no promete cupos, precios ni el curso", () => {
+  it("no promete cupos ni precios", () => {
     const m = deliver();
-    expect(m.html).not.toMatch(/\$|cupo|inscri|curso de dj/i);
+    expect(m.html).not.toMatch(/\$|cupo|inscri/i);
+  });
+
+  it("ofrece regalar el Curso de DJ como enlace de texto (no un segundo botón naranja), en ambas versiones", () => {
+    const m = deliver();
+    expect(m.html).toContain(`href="${gift}"`);
+    expect(m.html).toMatch(/regálale el curso de dj/i);
+    expect(m.text).toContain(gift);
+    expect((m.html.match(/<td align="center" bgcolor="#ff4d1d"/gi) ?? []).length).toBe(1);
   });
 
   it("ofrece reservar una hora de sala como cruce secundario (link, no un segundo botón naranja), en ambas versiones", () => {
@@ -1258,5 +1267,55 @@ describe("secuencia de nurture (lead magnet)", () => {
     );
     expect(m.html).not.toContain("<script>x</script>");
     expect(m.html).not.toContain("<i>M</i>");
+  });
+});
+
+describe("giftCertificate", () => {
+  const base = {
+    code: "FOTF-ABCD-2345-WXYZ",
+    recipientName: "Ana Pérez",
+    buyerName: "Luis Soto",
+    expiresAt: new Date("2027-04-01T02:59:59Z"), // 31 de marzo, fin del día en Santiago
+    whatsappUrl: "https://wa.me/56962803298?text=FOTF-ABCD-2345-WXYZ",
+  };
+
+  it("muestra código, destinatario, comprador, mensaje y vencimiento en hora de Santiago", () => {
+    const m = giftCertificate({ ...base, message: "¡Feliz cumple, crack!" });
+    expect(m.template).toBe("giftCertificate");
+    expect(m.subject).toBe("🎁 Te regalaron el Curso de DJ");
+    for (const s of ["FOTF-ABCD-2345-WXYZ", "Ana Pérez", "Luis Soto", "¡Feliz cumple, crack!", "Curso de DJ", "31 de marzo de 2027"]) {
+      expect(m.html).toContain(s);
+    }
+    expect(m.html).not.toContain("1 de abril");
+    expect(m.text).toContain("31 de marzo de 2027");
+    expect(m.text).toContain("FOTF-ABCD-2345-WXYZ");
+  });
+
+  it("exactamente un CTA naranja, a WhatsApp", () => {
+    const m = giftCertificate({ ...base, message: "hola" });
+    expect(m.html.match(/<td align="center" bgcolor="#ff4d1d"/gi)).toHaveLength(1);
+    expect(m.html).toContain("Canjéalo por WhatsApp");
+    expect(m.html).toContain(`href="${base.whatsappUrl}"`);
+  });
+
+  it("pie compartido: dirección, Maps e Instagram cuando se pasan", () => {
+    const m = giftCertificate(base, { address: "Calle 1, Viña del Mar", mapsUrl: "https://maps.example/x", instagramUrl: "https://instagram.com/fotf" });
+    expect(m.html).toContain("Calle 1, Viña del Mar");
+    expect(m.html).toContain('href="https://maps.example/x"');
+    expect(m.html).toContain('href="https://instagram.com/fotf"');
+    expect(m.html.match(/<td align="center" bgcolor="#ff4d1d"/gi)).toHaveLength(1);
+  });
+
+  it("sin mensaje: no deja un hueco vacío", () => {
+    const m = giftCertificate(base);
+    expect(m.html).toContain("Ana Pérez");
+    expect(m.html).not.toContain("undefined");
+    expect(m.html).not.toContain("Mensaje de");
+  });
+
+  it("escapa nombres y mensaje", () => {
+    const x = "<script>alert(1)</script>";
+    const m = giftCertificate({ ...base, recipientName: x, buyerName: x, message: x });
+    expect(m.html).not.toContain(x);
   });
 });

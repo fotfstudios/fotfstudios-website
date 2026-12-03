@@ -1,7 +1,9 @@
+import { DateTime } from "luxon";
 import type { EmailContent } from "@/src/application/ports/mailer";
 import { SESSION_FORMAT_LABELS, type SessionFormat } from "@/src/domain/applications/application";
 import { EXPERIENCE_LABELS, LEAD_PLAN_LABELS } from "@/src/domain/course/course";
 import type { CourseLeadInput } from "@/src/domain/course/lead";
+import type { GiftLeadInput } from "@/src/domain/gift/lead";
 import { LEAD_CHANNEL_LABELS, leadChannel } from "@/src/domain/course/attribution";
 import { COURSE_PROGRAM } from "@/src/domain/course/program";
 import { practiceHoursLabel } from "@/src/domain/course/practice";
@@ -68,6 +70,12 @@ const bookingFooter = (ctx: BookingFoot & { address?: string; mapsUrl?: string; 
 const courseFooter = (ctx: BookingFoot & { address?: string; mapsUrl?: string; whatsappUrl?: string }): FooterCtx => ({
   ...bookingFooter(ctx),
   reason: "Recibes este correo porque estás en el Curso de DJ de FOTF Studios.",
+});
+
+/** Pie del certificado de regalo: lo recibe el comprador, que lo imprime o reenvía; lleva dirección y mapa. */
+const giftFooter = (ctx: BookingFoot & { address?: string; mapsUrl?: string; whatsappUrl?: string }, recipientName: string): FooterCtx => ({
+  ...bookingFooter(ctx),
+  reason: `Recibes este correo porque compraste el regalo del Curso de DJ de FOTF Studios para ${esc(recipientName)}. Reenvíalo o imprímelo para entregarlo.`,
 });
 
 /** Pie de quien pidió info o se inscribió y todavía no confirma (solicitud, link de pago, anulada). */
@@ -1232,6 +1240,31 @@ ${gap(28)}${cta("Escribirle por WhatsApp", wa)}`,
   return { template: "ownerNewCourseLead", subject: `Nueva solicitud del curso — ${v.name}`, html, text };
 }
 
+/** Aviso al dueño: alguien quiere regalar el Curso de DJ (/regala-dj). El pago se cierra a mano. */
+export function ownerNewGiftLead(v: GiftLeadInput): EmailContent {
+  const waDigits = v.buyerPhone.replace(/\D/g, "");
+  const wa = `https://wa.me/${waDigits}`;
+  const para = v.recipientName ?? "sin indicar";
+  const html = dsShell({
+    preheader: `${v.buyerName} quiere regalar el curso`,
+    status: ["Por contactar", "pending"],
+    eyebrow: "Para el estudio",
+    title: "Nueva solicitud de regalo",
+    body: `${gap(8)}${ticket([
+      { label: "Compra", value: esc(v.buyerName) },
+      { label: "Email", value: contact(v.buyerEmail) },
+      { label: "WhatsApp", value: a(esc(v.buyerPhone), wa, D.text) },
+      { label: "Para", value: esc(para) },
+    ])}
+${v.message ? `${gap(12)}${callout("Mensaje para el certificado", esc(v.message).replace(/\n/g, "<br>"), "neutral")}` : ""}
+${gap(28)}${cta("Escribirle por WhatsApp", wa)}`,
+    footer: "owner",
+  });
+  const msgText = v.message ? `\n\nMensaje: ${v.message}` : "";
+  const text = `Nueva solicitud de regalo del Curso de DJ: ${v.buyerName}. Para: ${para}. Email ${v.buyerEmail}. WhatsApp ${wa}.${msgText}`;
+  return { template: "ownerNewGiftLead", subject: `Nueva solicitud de regalo — ${v.buyerName}`, html, text };
+}
+
 /**
  * Email al alumno: acuse de recibo. NO promete cupo ni fechas — la solicitud no
  * reserva asiento, eso pasa recién cuando el dueño la confirma.
@@ -1286,7 +1319,7 @@ export interface GuideDeliveryCopy {
  */
 export function guideDelivery(
   v: { downloadUrl: string; copy: GuideDeliveryCopy },
-  ctx: BookingFoot & { whatsappUrl: string; bookUrl: string },
+  ctx: BookingFoot & { whatsappUrl: string; bookUrl: string; giftUrl: string },
 ): EmailContent {
   const c = v.copy;
   const quick = c.quickStart ?? [];
@@ -1302,6 +1335,7 @@ ${fine(`Si el botón no abre, copia este link: <a href="${esc(v.downloadUrl)}" s
 ${quick.length ? `${gap(28)}${steps("Por dónde empezar", quick.map((q) => [esc(q.lead), esc(q.body)] as [string, string]))}` : ""}
 ${gap(12)}${p("Guárdalo: el link es tuyo y lo puedes volver a usar cuando quieras.", "0 0 12px")}
 ${p(`Cuando quieras pasar de la teoría a la práctica, puedes ${a("reservar una hora de sala", ctx.bookUrl)} con el mismo equipo de la guía.`, "0 0 12px")}
+${p(`¿Conoces a alguien que quiere aprender a pinchar? ${a("Regálale el Curso de DJ esta Navidad →", ctx.giftUrl)}`, "0 0 12px")}
 ${p(`¿Problemas para abrirla? ${a("Escríbenos por WhatsApp", ctx.whatsappUrl, D.text)} y lo vemos al tiro.`, "0")}`,
     footer: { ...bookingFooter(ctx), reason: "Recibes este correo porque pediste esta guía en fotfstudios.cl." },
   });
@@ -1312,6 +1346,7 @@ ${p(`¿Problemas para abrirla? ${a("Escríbenos por WhatsApp", ctx.whatsappUrl, 
 
 Guárdalo: el link es tuyo y lo puedes volver a usar cuando quieras.
 Cuando quieras practicar con el mismo equipo de la guía, reserva una hora de sala: ${ctx.bookUrl}
+¿Conoces a alguien que quiere aprender a pinchar? Regálale el Curso de DJ esta Navidad: ${ctx.giftUrl}
 ¿Problemas para abrirla? Escríbenos por WhatsApp: ${ctx.whatsappUrl}`;
   return { template: c.templateKey, subject: c.subject, html, text };
 }
@@ -1585,6 +1620,41 @@ ${fine(`El link vence en ${v.expiresInHours} horas. Si se te pasa, escríbenos p
   });
   const text = `${v.name}: reservamos tu lugar en el Curso de Iniciación DJ. Total ${v.total}. Paga acá: ${v.initPoint} (el link vence en ${v.expiresInHours} horas). Al pagar aceptas los términos: ${ctx.termsUrl}. ¿Dudas? ${ctx.whatsappUrl}`;
   return { template: "courseEnrollmentPending", subject: "Tu inscripción al Curso de DJ — falta el pago", html, text };
+}
+
+/**
+ * Certificado de regalo del Curso de DJ. Va al COMPRADOR (lo imprime o lo reenvía), no al
+ * destinatario. El vencimiento se dice en hora de Santiago: `expiresAt` es el instante del
+ * fin del día (31 de marzo 23:59:59 -03/-04 = 02:59:59Z del 1 de abril).
+ */
+export function giftCertificate(v: {
+  code: string;
+  recipientName: string;
+  buyerName: string;
+  message?: string;
+  expiresAt: Date;
+  whatsappUrl: string;
+}, ctx: BookingFoot & { address?: string; mapsUrl?: string } = {}): EmailContent {
+  const expiry = DateTime.fromJSDate(v.expiresAt, { zone: "America/Santiago" }).setLocale("es").toFormat("d 'de' LLLL 'de' yyyy");
+  const message = v.message?.trim();
+  const html = dsShell({
+    preheader: `Un regalo para ${v.recipientName}: el Curso de DJ, clases 1:1 en Viña del Mar`,
+    status: ["Regalo", "accent"],
+    eyebrow: "Certificado de regalo",
+    title: "Te regalaron el Curso de DJ",
+    body: `${p(b(`Para: ${esc(v.recipientName)}`), "0 0 8px")}
+${p(`${esc(v.buyerName)} te regala aprender a mezclar, con clases 1:1 en nuestra sala de Viña del Mar.`, "0 0 24px")}
+${message ? `${callout(`Mensaje de ${esc(v.buyerName)}`, esc(message))}${gap(24)}` : ""}${ticket([
+      { label: "Regalo", value: "Curso de DJ (clases 1:1 en Viña del Mar)" },
+      { label: "Vence", value: esc(expiry) },
+    ])}
+${gap(24)}${codeBox("Tu código de regalo", esc(v.code), { size: 24, note: "Muéstralo al canjear. Se usa una sola vez." })}
+${gap(28)}${cta("Canjéalo por WhatsApp", v.whatsappUrl)}
+${fine(`Escríbenos por WhatsApp con tu código y coordinamos tu primera clase. Válido hasta el ${esc(expiry)}.`)}`,
+    footer: giftFooter({ ...ctx, whatsappUrl: v.whatsappUrl }, v.recipientName),
+  });
+  const text = `Te regalaron el Curso de DJ.\nPara: ${v.recipientName}\nDe: ${v.buyerName}${message ? `\nMensaje: ${message}` : ""}\nRegalo: Curso de DJ (clases 1:1 en Viña del Mar)\nCódigo: ${v.code}\nVence: ${expiry}\nCanjéalo por WhatsApp: ${v.whatsappUrl}`;
+  return { template: "giftCertificate", subject: "🎁 Te regalaron el Curso de DJ", html, text };
 }
 
 /**

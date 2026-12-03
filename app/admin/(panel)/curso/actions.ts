@@ -10,6 +10,9 @@ import { resolveCourseRefundAmount } from "@/src/domain/course/cancellation-poli
 import { COURSE_PROGRAM, planProgramSessions } from "@/src/domain/course/program";
 import { PRACTICE_GRANT_MAX, isPracticeAdjustHours, isPracticeHours, signedDelta } from "@/src/domain/course/practice";
 import { adjustPracticeErrorMessage } from "./adjust-practice-error";
+import { decideGiftRedeem, type GiftRedeemDecision } from "./gift-redeem";
+import { GIFT_COURSE_AMOUNT_CLP, giftExpiry, isGiftCode } from "@/src/domain/course/gift";
+import { generateGiftCode } from "@/src/domain/course/gift-code";
 import { selfOverlap } from "@/src/domain/course/sessions";
 import { dayBoundsUtc, rangeFor } from "@/src/domain/scheduling/time";
 import {
@@ -516,6 +519,61 @@ export async function issueTrialCreditAction(_prev: ActionResult | null, fd: For
       note: str(fd, "note") || null,
     });
     revalidatePath("/admin/curso");
+  });
+}
+
+/**
+ * Emite un regalo del curso (compra por transferencia/MP fuera de línea): crea el
+ * crédito con su código y le manda el certificado al comprador. El correo es
+ * best-effort: si falla, el regalo ya existe y el dueño tiene el código en pantalla.
+ */
+export async function issueGiftAction(
+  _prev: unknown,
+  fd: FormData,
+): Promise<ActionDataResult<{ code: string; emailSent: boolean }>> {
+  return runData(async () => {
+    await requirePermission("course.billing");
+    const buyerName = required(fd, "buyerName", "el nombre de quien regala");
+    const buyerEmail = required(fd, "buyerEmail", "el email de quien regala").toLowerCase();
+    const recipientName = required(fd, "recipientName", "el nombre de quien recibe");
+    if (!buyerEmail.includes("@")) throw new Error("Email inválido.");
+    const message = str(fd, "message").slice(0, 500) || undefined;
+
+    const expiresAt = giftExpiry();
+    const issued = await courseRepository().issueGift({
+      code: generateGiftCode(),
+      amountClp: GIFT_COURSE_AMOUNT_CLP,
+      expiresAt,
+      buyerEmail,
+      buyerName,
+      recipientName,
+      message,
+    });
+
+    let emailSent = true;
+    await notificationService()
+      .notifyGiftCertificate({ code: issued.code, recipientName, buyerName, message, expiresAt }, buyerEmail)
+      .catch((e) => {
+        emailSent = false;
+        console.error("[curso:regalo:email]", e);
+      });
+
+    revalidatePath("/admin/curso");
+    return { code: issued.code, emailSent };
+  });
+}
+
+/**
+ * Resuelve un código de regalo a su crédito para canjearlo en "Nuevo programa".
+ * El rechazo (no encontrado / usado / vencido / anulado) viaja como dato tipado
+ * dentro de un ok:true para que la UI lo muestre sin tratarlo como falla del servidor.
+ */
+export async function redeemGiftByCodeAction(code: string): Promise<ActionDataResult<GiftRedeemDecision>> {
+  return runData(async () => {
+    await requirePermission("course.manage");
+    const normalized = code.trim().toUpperCase();
+    const credit = isGiftCode(normalized) ? await courseRepository().creditByCode(normalized) : null;
+    return decideGiftRedeem(credit, new Date());
   });
 }
 

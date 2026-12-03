@@ -16,6 +16,7 @@ import { formatPoints } from "@/src/domain/points/points";
 import { BEATCOINS_EXPIRY_FROM, beatcoinsExpiry } from "@/src/domain/points/expiry";
 import type { ApplicationInput } from "@/src/domain/applications/application";
 import type { CourseLeadInput } from "@/src/domain/course/lead";
+import type { GiftLeadInput } from "@/src/domain/gift/lead";
 import {
   applicantConfirmation,
   customerAccessCode,
@@ -59,6 +60,7 @@ import {
   guideDelivery,
   newsletterWelcome,
   ownerNewCourseLead,
+  ownerNewGiftLead,
   courseEnrollmentCancelled,
   courseEnrollmentRefunded,
   courseEnrollmentPaid,
@@ -69,6 +71,7 @@ import {
   bookingPaymentPending,
   bookingPaymentReminder,
   courseEnrollmentPending,
+  giftCertificate,
   nurtureTip,
   nurtureTrial,
   nurtureCourse,
@@ -683,6 +686,22 @@ export class NotificationService {
   }
 
   /**
+   * Solicitud de regalo (/regala-dj): aviso al dueño (correo + WhatsApp). Sin acuse al
+   * comprador: el correo es input no verificado y el dueño lo contacta por WhatsApp para
+   * cerrar el pago. Un solo disparo best-effort (el .catch vive en el route handler).
+   */
+  async notifyGiftLead(lead: GiftLeadInput): Promise<void> {
+    if (this.config.ownerEmail) {
+      await this.mailer.send({ to: this.config.ownerEmail, ...ownerNewGiftLead(lead) });
+    }
+    await this.waOwner(
+      "owner_new_lead",
+      { origen: "Regala el Curso DJ", nombre: lead.buyerName, contacto: [lead.buyerEmail, lead.buyerPhone].filter(Boolean).join(" · ") },
+      { dedupeKey: `owner_new_lead:regalo:${randomUUID()}`, expiresAt: new Date(Date.now() + OWNER_ALERT_TTL_MS) },
+    );
+  }
+
+  /**
    * Pedido de reseña en Google a quien ya vino a la sala (prueba o curso). Disparo
    * manual del dueño desde el admin; el error del mailer se propaga para que el admin
    * vea si no salió.
@@ -717,6 +736,7 @@ export class NotificationService {
           ...this.foot(),
           whatsappUrl: this.config.whatsappUrl,
           bookUrl: `${this.config.siteUrl}/reservar?utm_source=email&utm_medium=guia&utm_campaign=sala`,
+          giftUrl: `${this.config.siteUrl}/regala-dj?utm_source=email&utm_medium=guia&utm_campaign=regalo`,
         },
       ),
     });
@@ -929,6 +949,17 @@ export class NotificationService {
         },
         { ...this.foot(), termsUrl: this.config.termsUrl, whatsappUrl: this.config.whatsappUrl },
       ),
+    });
+  }
+
+  /** Certificado de regalo del curso: va al COMPRADOR para que lo imprima o reenvíe. */
+  async notifyGiftCertificate(
+    v: { code: string; recipientName: string; buyerName: string; message?: string; expiresAt: Date },
+    toEmail: string,
+  ): Promise<void> {
+    await this.mailer.send({
+      to: toEmail,
+      ...giftCertificate({ ...v, whatsappUrl: this.config.whatsappUrl }, this.foot()),
     });
   }
 

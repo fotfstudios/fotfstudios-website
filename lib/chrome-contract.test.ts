@@ -188,6 +188,9 @@ describe("árbol de rutas", () => {
       "app/(marketing)/curso-dj/pago/page.tsx",
       "app/(marketing)/curso-dj/opengraph-image.tsx",
       "app/(marketing)/curso-dj/twitter-image.tsx",
+      "app/(marketing)/regala-dj/page.tsx",
+      "app/(marketing)/regala-dj/opengraph-image.tsx",
+      "app/(marketing)/regala-dj/twitter-image.tsx",
       "app/(marketing)/grabacion/page.tsx",
       "app/(marketing)/unete/page.tsx",
       "app/(marketing)/privacidad/page.tsx",
@@ -348,10 +351,10 @@ describe("de-marketing (D6): booth-glow retirado", () => {
 
 describe("design system de Claude Design: acotado a /curso-dj y a la reserva", () => {
   // Excepción deliberada al Manual de Marca (CLAUDE.md → Brand guardrails): /curso-dj
-  // abierto y la superficie de reservas usan Anton / Space Grotesk / Space Mono y acento
+  // abierto, /regala-dj y la superficie de reservas usan Anton / Space Grotesk / Space Mono y acento
   // naranja. El sistema vive en components/ds/ (fuentes en fonts.ts) y se aplica en un
   // wrapper .fotf-ds, nunca en <html>; ninguna otra ruta ni componente lo toma.
-  const DS_ALLOWED = ["components/ds/", "app/(marketing)/curso-dj/", "app/(booking)/", "components/booking/"];
+  const DS_ALLOWED = ["components/ds/", "app/(marketing)/curso-dj/", "app/(marketing)/regala-dj/", "app/(booking)/", "components/booking/"];
   const codeUnder = (dir: string): string[] =>
     readdirSync(join(ROOT, dir), { recursive: true, encoding: "utf8" })
       .filter((f) => /\.(tsx?|css)$/.test(f))

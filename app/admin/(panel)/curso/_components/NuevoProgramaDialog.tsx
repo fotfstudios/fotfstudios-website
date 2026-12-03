@@ -8,7 +8,7 @@ import { Field, Input, Select, Textarea } from "@/components/admin/ui/Field";
 import { SubmitButton } from "@/components/admin/ui/SubmitButton";
 import { formatCLP } from "@/src/domain/money/money";
 import type { CoursePlan } from "@/src/domain/course/course";
-import { createProgramAction, lookupTrialCreditAction } from "../actions";
+import { createProgramAction, lookupTrialCreditAction, redeemGiftByCodeAction } from "../actions";
 
 /**
  * Crear un programa 1:1 abre un pedido, así que vive detrás de un diálogo y no de
@@ -31,7 +31,20 @@ export function NuevoProgramaDialog({
   const source = lead ?? prefill ?? null;
   const [open, setOpen] = useState(false);
   const [plan, setPlan] = useState<CoursePlan>(source?.plan === "duo" ? "duo" : "individual");
-  const [credit, setCredit] = useState<{ id: string; amountClp: number } | null>(null);
+  const [trialCredit, setCredit] = useState<{ id: string; amountClp: number } | null>(null);
+  /** Regalo canjeado por código: tiene prioridad sobre el crédito de prueba (un pedido, un crédito). */
+  const [giftCredit, setGiftCredit] = useState<{ id: string; amountClp: number; recipientName: string } | null>(null);
+  const [giftCode, setGiftCode] = useState("");
+  const [giftError, setGiftError] = useState<string | null>(null);
+  const [giftPending, setGiftPending] = useState(false);
+  const credit = giftCredit ?? trialCredit;
+
+  function closeDialog() {
+    setOpen(false);
+    setGiftCredit(null);
+    setGiftCode("");
+    setGiftError(null);
+  }
   /** Ficha que ya existe con este email: se usa tal cual (la DB nunca la renombra). */
   const [ficha, setFicha] = useState<{ name: string | null; phone: string | null } | null>(null);
 
@@ -79,6 +92,18 @@ export function NuevoProgramaDialog({
     }
   }
 
+  async function canjearRegalo() {
+    setGiftError(null);
+    setGiftCredit(null);
+    if (!giftCode.trim()) return;
+    setGiftPending(true);
+    const r = await redeemGiftByCodeAction(giftCode);
+    setGiftPending(false);
+    if (!r.ok) return setGiftError(r.error);
+    if (!r.data.ok) return setGiftError(r.data.error);
+    setGiftCredit({ id: r.data.creditId, amountClp: r.data.applicableAmount, recipientName: r.data.gift.recipientName });
+  }
+
   return (
     <>
       <Button
@@ -96,12 +121,12 @@ export function NuevoProgramaDialog({
       </Button>
 
       {open && (
-        <Dialog title={source ? `Inscribir a ${source.name}` : "Nuevo programa"} onClose={() => setOpen(false)}>
+        <Dialog title={source ? `Inscribir a ${source.name}` : "Nuevo programa"} onClose={closeDialog}>
           <div ref={bodyRef}>
             <ActionForm
               action={createProgramAction}
               success="Programa creado. Agenda sus sesiones desde la ficha."
-              onDone={() => setOpen(false)}
+              onDone={closeDialog}
               className="flex flex-col gap-5"
             >
               {lead && <input type="hidden" name="leadId" value={lead.id} />}
@@ -162,11 +187,44 @@ export function NuevoProgramaDialog({
                 <Textarea name="notes" maxLength={500} rows={2} />
               </Field>
 
+              <Field label="Código de regalo" hint="Opcional. Canjea un regalo del curso (REGALO-XXXX-XXXX-XXXX).">
+                <div className="flex gap-2">
+                  <Input
+                    value={giftCode}
+                    onChange={(e) => {
+                      setGiftCode(e.target.value);
+                      setGiftCredit(null);
+                      setGiftError(null);
+                    }}
+                    maxLength={30}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="font-mono uppercase"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void canjearRegalo();
+                      }
+                    }}
+                  />
+                  <Button type="button" variant="secondary" onClick={() => void canjearRegalo()} disabled={giftPending}>
+                    {giftPending ? "Buscando…" : "Aplicar"}
+                  </Button>
+                </div>
+              </Field>
+              {giftError && (
+                <p role="alert" className="border border-sirena/40 bg-sirena/10 px-3 py-2.5 label-sm text-sirena">
+                  {giftError}
+                </p>
+              )}
+
               {credit && (
                 <>
                   <input type="hidden" name="creditId" value={credit.id} />
                   <p className="label-sm text-gold">
-                    Tiene crédito de sesión de prueba: −{formatCLP(descuento)}
+                    {giftCredit
+                      ? `Regalo para ${giftCredit.recipientName}: −${formatCLP(descuento)}`
+                      : `Tiene crédito de sesión de prueba: −${formatCLP(descuento)}`}
                   </p>
                 </>
               )}
