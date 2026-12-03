@@ -77,6 +77,17 @@ export function trackNewsletter(step: "start" | "submit", source: string): void 
 }
 
 /**
+ * Embudo del regalo del Curso de DJ (formulario de /regala-dj). `start` al primer
+ * tecleo, `submit` SOLO con 200 del route — una solicitud que el servidor rechazó no
+ * es conversión. Es un lead (acá no se cobra), igual que course_lead/newsletter.
+ * Recordar: cada evento nuevo necesita su trigger + etiqueta en GTM para llegar a GA4.
+ */
+export function trackGiftLead(step: "start" | "submit"): void {
+  if (typeof window === "undefined") return;
+  pushEvent(`gift_lead_${step}`, { page: "regala-dj" });
+}
+
+/**
  * Clic en el CTA de cierre de un artículo hacia su guía en PDF. Es el único salto
  * medible del embudo artículo → guía: el artículo es abierto y la guía pide el correo.
  * `guide` es el slug del imán; `page` es el artículo desde donde se saltó.

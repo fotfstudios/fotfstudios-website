@@ -13,6 +13,7 @@ import {
   trackBookingStep,
   trackCheckoutError,
   trackCheckoutOutcome,
+  trackGiftLead,
   trackGuideCtaClick,
   trackGuideLead,
   trackLogin,
@@ -114,6 +115,25 @@ describe("trackNewsletter", () => {
       { event: "newsletter_start", page: "curso-dj", source: "curso_dj" },
       { event: "newsletter_submit", page: "curso-dj", source: "curso_dj" },
     ]);
+  });
+});
+
+describe("trackGiftLead", () => {
+  it("emite gift_lead_start / gift_lead_submit con page=regala-dj", () => {
+    const dl = stubWindow("/regala-dj");
+    trackGiftLead("start");
+    trackGiftLead("submit");
+    expect(dl).toEqual([
+      { event: "gift_lead_start", page: "regala-dj" },
+      { event: "gift_lead_submit", page: "regala-dj" },
+    ]);
+    expect(track).toHaveBeenLastCalledWith("gift_lead_submit", { page: "regala-dj" });
+  });
+
+  it("sin window (SSR) no hace nada ni lanza", () => {
+    delete (globalThis as { window?: TestWindow }).window;
+    expect(() => trackGiftLead("start")).not.toThrow();
+    expect(track).not.toHaveBeenCalled();
   });
 });
 

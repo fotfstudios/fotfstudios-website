@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { trackGiftLead } from "@/lib/analytics";
 import { GIFT_LEAD_CAPS, parseGiftLead, type GiftLeadField, type GiftLeadIssueCode } from "@/src/domain/gift/lead";
 import Button from "@/components/ds/Button";
 import Faders from "@/components/ds/Faders";
@@ -41,8 +42,13 @@ export default function RegaloForm() {
   const [done, setDone] = useState(false);
   const okRef = useRef<HTMLDivElement>(null);
   const refs = useRef<Partial<Record<GiftLeadField, HTMLElement | null>>>({});
+  const started = useRef(false);
 
   const set = (k: keyof FormState) => (v: string) => {
+    if (!started.current) {
+      started.current = true;
+      trackGiftLead("start");
+    }
     setForm((f) => ({ ...f, [k]: v }));
     setFieldErrors((e) => ({ ...e, [k]: undefined }));
   };
@@ -79,6 +85,7 @@ export default function RegaloForm() {
         setError(errorMessage(data?.error));
         return;
       }
+      trackGiftLead("submit");
       setDone(true);
       requestAnimationFrame(() => okRef.current?.focus());
     } catch {
