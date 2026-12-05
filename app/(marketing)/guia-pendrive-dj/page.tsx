@@ -59,6 +59,26 @@ export default function GuiaPendrivePage() {
       <GuiaLeadProvider copy={COPY.form} sources={GUIDES["guia-pendrive-dj"].sources.map((s) => s.id)}>
         <main>
           <PendriveHero />
+
+          {/* Franja de novedad: servicio para quien ya está en la guía. Gold (nunca Sirena,
+              que acá vive solo en la píldora del hero) y enlaza a la nota del blog. */}
+          <aside className="border-y hairline bg-ink-soft/40">
+            <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-2 px-5 py-4 md:flex-row md:items-center md:justify-between md:gap-6 md:px-10">
+              <p className="text-sm leading-relaxed text-bone-dim">
+                <span className="label-sm mr-3 inline-flex h-6 items-center bg-gold/15 px-2 text-gold">
+                  {COPY.aviso.tag}
+                </span>
+                {COPY.aviso.text}
+              </p>
+              <Link
+                href={COPY.aviso.href}
+                className="label whitespace-nowrap text-gold transition-colors hover:text-bone focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+              >
+                {COPY.aviso.cta} →
+              </Link>
+            </div>
+          </aside>
+
           <Adelanto />
           <Desbloquear />
           <EstudioBloque />

@@ -22,6 +22,13 @@ export const COPY = {
     h1Accent: 1,
     lede: "Velocidad, formato, capacidad, materiales y cómo prepararlo con Rekordbox. Todo lo que necesitas para que tu set cargue rápido y no se corte en ninguna cabina Pioneer CDJ / XDJ.",
   },
+  /** Franja de novedad bajo el hero: enlaza a la nota del blog, sin romper el foco de la landing. */
+  aviso: {
+    tag: "Novedad",
+    text: "rekordbox 7.3.0 ya sincroniza tu pendrive entre equipos clásicos y nuevos: actualiza una vez y tu set se ve igual en cualquier cabina.",
+    cta: "Leer qué cambia",
+    href: "/blog/rekordbox-7-3-0",
+  },
   cover: {
     eyebrow: "Guía técnica · Pioneer CDJ / XDJ",
     title: ["Cómo elegir tu", "pendrive", "para DJ"] as const,

@@ -20,4 +20,5 @@ export const ARTICLE_MODULES = {
   "cuanto-cuesta-un-curso-de-dj": () => import("./cuanto-cuesta-un-curso-de-dj.mdx"),
   "curso-de-dj-para-principiantes": () => import("./curso-de-dj-para-principiantes.mdx"),
   "primera-hora-en-una-cabina": () => import("./primera-hora-en-una-cabina.mdx"),
+  "rekordbox-7-3-0": () => import("./rekordbox-7-3-0.mdx"),
 } as const satisfies Record<string, () => Promise<MDXModule>>;
