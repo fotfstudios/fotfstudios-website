@@ -146,7 +146,7 @@ export default function Footer() {
         <p className="mt-6 label-sm text-bone-mute">
           Diseñado y desarrollado por{" "}
           <a
-            href="https://www.biznize.cl"
+            href="https://www.biznize.com"
             target="_blank"
             rel="noopener noreferrer"
             className="text-bone-dim transition-colors hover:text-gold"
