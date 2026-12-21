@@ -59,6 +59,20 @@ describe("orderLinesFromQuote", () => {
     });
   });
 
+  it("horas fraccionarias → cantidad entera (order_lines.quantity es int) y cantidad × unitario = subtotal", () => {
+    const q: Quote = {
+      ...base,
+      tierLines: [{ key: "valle", hours: 1.5, rate: 9990, subtotal: 14985 }],
+      roomSubtotal: 14985,
+      total: 14990,
+      endMinute: 690,
+    };
+    const lines = orderLinesFromQuote(q);
+    expect(lines[0]).toMatchObject({ quantity: 1, unit_price_clp: 14985, subtotal_clp: 14985 });
+    expect(lines[0].description).toMatch(/^Sala · 1,5h/);
+    expect(lines.reduce((s, l) => s + l.subtotal_clp, 0)).toBe(14990);
+  });
+
   it("descuento por volumen → línea discount que hace SUMAR las líneas al total cobrado", () => {
     // 2h valle = 19980, volumen 10% → total redondeado 17980; ajuste = −2000.
     const q: Quote = {

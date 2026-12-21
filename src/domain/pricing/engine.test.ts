@@ -109,6 +109,41 @@ describe("quote (paridad con legacy)", () => {
     expect(q.total).toBe(70440); // sala − 15% (solo sala) + guía
   });
 
+  it("1,5h valle: la media hora vale la mitad de la tarifa, sin volumen", () => {
+    const q = val(quote(plan, { weekday: 1, startMinute: 600, durationHours: 1.5 }));
+    expect(q.tierLines).toEqual([{ key: "valle", hours: 1.5, rate: 9990, subtotal: 14985 }]);
+    expect(q.volumePct).toBe(0);
+    expect(q.total).toBe(14990);
+    expect(q.net + q.tax).toBe(q.total);
+    expect(q.endMinute).toBe(690);
+  });
+
+  it("1,5h cruzando valle→punta (Lun 16:00): la media hora se cobra en su franja", () => {
+    const q = val(quote(plan, { weekday: 1, startMinute: 960, durationHours: 1.5 }));
+    expect(q.tierLines).toEqual([
+      { key: "valle", hours: 1, rate: 9990, subtotal: 9990 },
+      { key: "puntaSemana", hours: 0.5, rate: 14990, subtotal: 7495 },
+    ]);
+    expect(q.total).toBe(17490);
+  });
+
+  it("2,5h alcanza el volumen de 2h; el add-on por hora también se prorratea", () => {
+    const q = val(quote(plan, { weekday: 1, startMinute: 600, durationHours: 2.5, addonKeys: ["guided"] }));
+    expect(q.volumePct).toBe(0.1);
+    expect(q.addonsTotal).toBe(37475);
+  });
+
+  it("con tarifa impar los subtotales siguen siendo CLP enteros", () => {
+    const odd = { ...plan, tiers: [{ ...plan.tiers[0], amount: 9991 }] };
+    const q = val(quote(odd, { weekday: 1, startMinute: 600, durationHours: 1.5 }));
+    expect(Number.isInteger(q.tierLines[0].subtotal)).toBe(true);
+    expect(q.roomSubtotal).toBe(q.tierLines[0].subtotal);
+  });
+
+  it.each([0.5, 1.25])("rechaza %s h (mínimo 1 h, en medias horas)", (durationHours) => {
+    expect(quote(plan, { weekday: 1, startMinute: 600, durationHours }).ok).toBe(false);
+  });
+
   it("rechaza duración inválida", () => {
     expect(quote(plan, { weekday: 1, startMinute: 600, durationHours: 0 }).ok).toBe(false);
   });

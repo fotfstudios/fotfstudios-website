@@ -98,9 +98,12 @@ export function orderLinesFromQuote(quote: Quote): OrderLine[] {
   const lines: OrderLine[] = [
     ...quote.tierLines.map((l) => ({
       line_type: "room_time" as const,
-      description: `Sala · ${l.hours}h (${tierLabel(l.key)})`,
-      quantity: l.hours,
-      unit_price_clp: l.rate,
+      description: `Sala · ${l.hours.toLocaleString("es-CL")}h (${tierLabel(l.key)})`,
+      // `order_lines.quantity` es int: con medias horas la línea va como 1 × subtotal
+      // (las horas quedan en la glosa), y cantidad × unitario sigue dando el subtotal.
+      ...(Number.isInteger(l.hours)
+        ? { quantity: l.hours, unit_price_clp: l.rate }
+        : { quantity: 1, unit_price_clp: l.subtotal }),
       subtotal_clp: l.subtotal,
     })),
     ...quote.addonLines.map((a) => ({

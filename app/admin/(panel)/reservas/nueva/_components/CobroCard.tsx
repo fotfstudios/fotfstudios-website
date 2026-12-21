@@ -147,9 +147,6 @@ export function CobroCard({
           {isCortesia ? "Sin tarifa para este horario." : "No se pudo calcular el total."}
         </p>
       )}
-      {isCortesia && hasSelection && !quote && !quoting && !quoteError && (
-        <p className="mt-2 label-sm text-bone-quiet">Valor de referencia solo en horas enteras.</p>
-      )}
 
       {quoting && (
         <ul className="mt-5 space-y-2.5 border-t hairline pt-4">
@@ -173,7 +170,7 @@ export function CobroCard({
           {quote.tierLines.map((l) => (
             <li key={l.key} className="flex justify-between gap-3 text-bone-dim">
               <span>
-                {tierLabel(l.key)} · {l.hours}h
+                {tierLabel(l.key)} · {fmtHours(l.hours)}
               </span>
               <span className="font-mono text-bone">{formatCLP(l.subtotal)}</span>
             </li>

@@ -21,16 +21,16 @@ export const MANUAL_TYPES = ["ensayo", "cortesia", "prueba"] as const;
 export type ManualBookingType = (typeof MANUAL_TYPES)[number];
 
 /**
- * Paso de la duración según el tipo. Una cortesía no se cobra, así que admite
- * medias horas (una sesión del curso dura 1,5 h); lo que cobra va en horas
- * enteras porque el motor de precios no cotiza fracciones.
+ * Paso de la duración según el tipo: ensayo y cortesía avanzan en medias horas
+ * (mínimo 1 h; el motor cobra cada media hora a la mitad de su tarifa). La prueba
+ * dura siempre 1 h.
  */
-export const durationStepFor = (type: ManualBookingType): 0.5 | 1 => (type === "cortesia" ? 0.5 : 1);
+export const durationStepFor = (type: ManualBookingType): 0.5 | 1 => (type === "prueba" ? 1 : 0.5);
 
 export interface ManualBookingFields {
   date: string; // "YYYY-MM-DD"
   startMinute: number; // 0..1439
-  durationHours: number; // 1..16; la cortesía admite medias horas
+  durationHours: number; // 1..16, en medias horas (la prueba, siempre 1)
   type: ManualBookingType;
   /** ¿Ya pagó? false = nace pendiente (se liquida después). Una cortesía siempre false. */
   paid: boolean;

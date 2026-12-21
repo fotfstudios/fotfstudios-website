@@ -1,8 +1,8 @@
 import { fmtHours } from "@/components/admin/format";
 
 /**
- * Duración (− / +) con la escalera de descuentos por volumen. Paso de 1 h; la
- * cortesía pasa `step={0.5}` porque admite medias horas.
+ * Duración (− / +) con la escalera de descuentos por volumen. El paso (1 h o media
+ * hora) lo decide `durationStepFor` según el tipo de reserva.
  */
 export function DurationStepper({
   duration,

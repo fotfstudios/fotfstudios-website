@@ -240,7 +240,7 @@ export async function rescheduleAction(input: {
     const { reservationId, date, startMinute, durationHours } = input;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Fecha inválida.");
     if (!Number.isInteger(startMinute) || startMinute < 0 || startMinute > 1440) throw new Error("Hora inválida.");
-    if (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > 16) throw new Error("Duración inválida.");
+    if (!Number.isInteger(durationHours * 2) || durationHours < 1 || durationHours > 16) throw new Error("Duración inválida.");
     await refusePractice(reservationId);
 
     const createdBy = (await currentClaims())?.sub ?? null;

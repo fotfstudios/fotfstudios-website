@@ -52,15 +52,15 @@ describe("validateManualBooking", () => {
     expect(r).toEqual({ ok: false, error: "Hora de inicio inválida." });
   });
 
-  it.each([Number.NaN, 0, -2, 17, 1.5, "2"])("rechaza duración inválida: %s", (durationHours) => {
+  it.each([Number.NaN, 0, 0.5, -2, 17, 1.25, "2"])("rechaza duración inválida: %s", (durationHours) => {
     const r = validateManualBooking({ ...base, durationHours });
-    expect(r).toEqual({ ok: false, error: "Duración inválida: entre 1 y 16 horas." });
+    expect(r).toEqual({ ok: false, error: "Duración inválida: entre 1 y 16 horas, en medias horas." });
   });
 
   describe("duración por tipo", () => {
-    it("la cortesía avanza en medias horas; el ensayo (que cobra), en horas enteras", () => {
+    it("el ensayo y la cortesía avanzan en medias horas", () => {
       expect(durationStepFor("cortesia")).toBe(0.5);
-      expect(durationStepFor("ensayo")).toBe(1);
+      expect(durationStepFor("ensayo")).toBe(0.5);
     });
 
     it("acepta una cortesía de 1,5 h", () => {
@@ -76,9 +76,9 @@ describe("validateManualBooking", () => {
     it.each([
       [true, "efectivo"],
       [false, null],
-    ])("un ensayo (pagado=%s) de 1,5 h sigue siendo inválido", (paid, method) => {
+    ])("acepta un ensayo (pagado=%s) de 1,5 h", (paid, method) => {
       const r = validateManualBooking({ ...base, paid, method, durationHours: 1.5 });
-      expect(r).toEqual({ ok: false, error: "Duración inválida: entre 1 y 16 horas." });
+      expect(r.ok && r.value.durationHours).toBe(1.5);
     });
   });
 
@@ -345,7 +345,7 @@ describe("validateManualBooking — prueba del curso", () => {
     expect(validateManualBooking({ ...prueba, ...over })).toEqual({ ok: false, error });
   });
 
-  it("avanza en horas enteras (no es cortesía)", () => {
+  it("avanza en horas enteras (dura siempre 1 h)", () => {
     expect(durationStepFor("prueba")).toBe(1);
   });
 });
