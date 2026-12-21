@@ -23,7 +23,6 @@ import {
   type DiscountMode,
   type ManualDiscountInput,
 } from "@/src/domain/pricing/manual-discount";
-import { overlaps } from "@/src/domain/scheduling/availability";
 import type { DayStatus } from "@/src/domain/scheduling/month-availability";
 import { nowMinuteInTz } from "@/src/domain/scheduling/time";
 import { createManualBookingAction, getDayConsoleAction } from "../actions";
@@ -34,9 +33,9 @@ import { AdminCalendar } from "./AdminCalendar";
 import { CobroCard, type DiscountState, type QuoteView } from "./CobroCard";
 import type { DiscountOption } from "./DiscountPicker";
 import { DayStrip } from "./DayStrip";
-import { occupancyTag } from "@/components/admin/occupancy-tag";
+import { adminSlots, type SlotView } from "@/lib/admin-slots";
 import { DurationStepper } from "./DurationStepper";
-import { SlotGrid, type SlotView } from "./SlotGrid";
+import { SlotGrid } from "./SlotGrid";
 import { SuccessPanel } from "./SuccessPanel";
 
 /** Ventana "fuera de horario" ofrecida solo a cortesía: 08:00–24:00. */
@@ -216,36 +215,18 @@ export default function BookingConsole({
   const open = avail && !avail.closed ? avail.openMinute : 0;
   const close = avail && !avail.closed ? avail.closeMinute : 0;
 
-  const buildSlot = (m: number, outOfHours: boolean, windowEnd: number): SlotView => {
-    const hour = { start: m, end: m + 60 };
-    const full = { start: m, end: m + duration * 60 };
-    const hourHits = occupancy.filter((o) => overlaps(hour, o));
-    if (hourHits.length > 0) {
-      return { minute: m, tag: occupancyTag(hourHits), disabled: true, warn: false };
-    }
-    if (full.end > windowEnd || occupancy.some((o) => overlaps(full, o))) {
-      return { minute: m, tag: "no alcanza", disabled: true, warn: false };
-    }
-    const isPast = date < today || (date === today && m <= nowMin);
-    if (isPast) return { minute: m, tag: "pasado", disabled: !isCortesia, warn: isCortesia };
-    return { minute: m, tag: null, disabled: false, warn: outOfHours && isCortesia };
+  const slotRules = {
+    durationHours: duration,
+    occupancy,
+    pastUntil: date < today ? 1440 : date === today ? nowMin : -1,
+    allowPast: isCortesia,
   };
-
-  // La prueba (1 h fija) admite inicios a la media hora: la hora se coordina con el
-  // alumno por WhatsApp y puede no calzar en punto (p. ej. 17:30–18:30). El resto de
-  // los tipos siguen partiendo en la hora (la duración sí admite medias horas).
-  // El dominio y la DB ya aceptan cualquier minuto; esto solo abre el inicio en la UI.
-  const startStep = isPrueba ? 30 : 60;
-  const mainSlots: SlotView[] = [];
-  for (let m = open; m + 60 <= close; m += startStep) mainSlots.push(buildSlot(m, false, close));
-
-  const oohSlots: SlotView[] = [];
-  if (isCortesia && avail) {
-    for (let m = OOH_START; m + 60 <= OOH_END; m += 60) {
-      if (m >= open && m < close) continue; // ya listado en el horario normal
-      oohSlots.push(buildSlot(m, true, OOH_END));
-    }
-  }
+  const mainSlots = adminSlots({ ...slotRules, from: open, to: close });
+  // Fuera de horario: solo cortesía, sin repetir lo ya listado arriba.
+  const oohSlots: SlotView[] =
+    isCortesia && avail
+      ? adminSlots({ ...slotRules, from: OOH_START, to: OOH_END, warn: true, skip: { start: open, end: close } })
+      : [];
 
   const selectedSlot =
     start !== null
