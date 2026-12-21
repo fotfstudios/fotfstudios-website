@@ -1,16 +1,8 @@
 import { hhmm } from "@/components/booking/format";
-
-/** Estado visible de un inicio posible (lo computa BookingConsole). */
-export interface SlotView {
-  minute: number;
-  tag: "ocupado" | "bloqueo" | "curso" | "no alcanza" | "pasado" | null;
-  disabled: boolean;
-  /** Seleccionable solo como cortesía (pasado / fuera de horario) — se pinta en sirena. */
-  warn: boolean;
-}
+import type { SlotView } from "@/lib/admin-slots";
 
 /**
- * Grilla de horarios del admin: muestra TODAS las horas con su estado (el
+ * Grilla de horarios del admin: muestra TODOS los inicios (cada media hora) con su estado (el
  * público solo lista las libres). `outOfHours` aparece bajo un divisor y solo
  * llega con horas cuando el método es cortesía.
  */
@@ -26,12 +18,13 @@ export function SlotGrid({
   onSelect: (minute: number) => void;
 }) {
   return (
-    <div className="grid max-h-[22rem] grid-cols-2 gap-1.5 overflow-y-auto pr-1">
+    // Dos columnas (en punto | y media); una sola si el rótulo no cabe junto a la hora.
+    <div className="grid max-h-[22rem] grid-cols-[repeat(auto-fill,minmax(min(100%,max(8.5rem,calc(50%-0.375rem))),1fr))] gap-1.5 overflow-y-auto pr-1">
       {slots.map((s) => (
         <SlotButton key={s.minute} slot={s} selected={selected === s.minute} onSelect={onSelect} />
       ))}
       {outOfHours.length > 0 && (
-        <p className="label-sm col-span-2 mt-2 text-bone-quiet">Fuera de horario</p>
+        <p className="label-sm col-span-full mt-2 text-bone-quiet">Fuera de horario</p>
       )}
       {outOfHours.map((s) => (
         <SlotButton key={`ooh-${s.minute}`} slot={s} selected={selected === s.minute} onSelect={onSelect} />
@@ -63,7 +56,7 @@ function SlotButton({
       aria-pressed={selected}
       aria-label={`Inicio ${hhmm(slot.minute)}${slot.tag ? `, ${slot.tag}` : ""}`}
       onClick={() => onSelect(slot.minute)}
-      className={`flex items-center justify-between gap-2 border px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-1 focus-visible:ring-gold ${cls}`}
+      className={`flex flex-wrap items-center justify-between gap-x-1 border px-2.5 py-2.5 text-left transition-colors outline-none focus-visible:ring-1 focus-visible:ring-gold ${cls}`}
     >
       <span className="font-mono text-sm">{hhmm(slot.minute)}</span>
       {slot.tag && (

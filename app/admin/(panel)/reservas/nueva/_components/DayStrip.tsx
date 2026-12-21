@@ -5,11 +5,15 @@ import { overlaps } from "@/src/domain/scheduling/availability";
 import type { OccupancyEntry } from "../types";
 
 /**
- * "Cinta del día": el día como grilla de horas (beat grid) — reservas llenas,
+ * "Cinta del día": el día en medias horas (beat grid), rotulado por hora — reservas llenas,
  * bloqueos atenuados y la selección en curso en oro. Es visualización (aria-hidden);
  * la lista accesible con nombres va debajo y es la misma data.
  */
 import { isMaintenanceBlock } from "@/src/domain/scheduling/reservation-kind";
+
+/** Media hora: los inicios y las duraciones del admin van de a 30 min. */
+const CELL = 30;
+
 export function DayStrip({
   open,
   close,
@@ -24,35 +28,35 @@ export function DayStrip({
   /** Reagendar: el horario ACTUAL de la reserva que se mueve — se dibuja aparte, no cuenta como ocupado. */
   current?: { start: number; end: number } | null;
 }) {
-  const hours: number[] = [];
-  for (let m = open; m + 60 <= close; m += 60) hours.push(m);
+  const cells: number[] = [];
+  for (let m = open; m + CELL <= close; m += CELL) cells.push(m);
 
   const cellCls = (m: number): string => {
-    const hour = { start: m, end: m + 60 };
-    if (selection && overlaps(hour, selection)) return "bg-gold/15 border-l-2 border-gold";
-    if (current && overlaps(hour, current)) return "bg-gold/5 border-l-2 border-dashed border-gold/60";
-    const hit = occupancy.find((o) => overlaps(hour, o));
+    const cell = { start: m, end: m + CELL };
+    if (selection && overlaps(cell, selection)) return "bg-gold/15 border-l-2 border-gold";
+    if (current && overlaps(cell, current)) return "bg-gold/5 border-l-2 border-dashed border-gold/60";
+    const hit = occupancy.find((o) => overlaps(cell, o));
     // Solo la mantención va apagada: una sesión del curso es sala trabajando, como una reserva.
     if (hit && isMaintenanceBlock(hit.kind)) return "bg-ink-soft border-l-2 border-bone-mute/40 opacity-70";
     if (hit) return "bg-bone-dim/15 border-l-2 border-bone-dim";
-    return "";
+    return "bg-ink";
   };
 
-  const cols = { gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))` };
+  const cols = { gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` };
   const sorted = [...occupancy].sort((a, b) => a.start - b.start);
 
   return (
     <div>
-      {hours.length > 0 && (
+      {cells.length > 0 && (
         <div aria-hidden>
           <div className="grid gap-px border hairline bg-ink-line" style={cols}>
-            {hours.map((m) => (
-              <div key={m} className={`h-9 bg-ink transition-colors ${cellCls(m)}`} />
+            {cells.map((m) => (
+              <div key={m} className={`h-9 transition-colors ${cellCls(m)}`} />
             ))}
           </div>
           <div className="mt-1 grid gap-px" style={cols}>
-            {hours.map((m) => (
-              <span key={m} className="label-sm text-center text-bone-quiet">
+            {cells.filter((m) => (m - open) % 60 === 0).map((m) => (
+              <span key={m} className="label-sm col-span-2 text-center text-bone-quiet">
                 {String(Math.floor(m / 60)).padStart(2, "0")}
               </span>
             ))}

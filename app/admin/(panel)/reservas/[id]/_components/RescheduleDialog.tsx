@@ -11,7 +11,6 @@ import { btn } from "@/components/admin/ui/styles";
 import { useToast } from "@/components/admin/ui/Toaster";
 import { hhmm } from "@/components/booking/format";
 import { formatCLP } from "@/src/domain/money/money";
-import { overlaps } from "@/src/domain/scheduling/availability";
 import { classifyReschedule } from "@/src/domain/scheduling/reschedule";
 import type { DayStatus } from "@/src/domain/scheduling/month-availability";
 import { nowMinuteInTz } from "@/src/domain/scheduling/time";
@@ -19,8 +18,8 @@ import { waLink } from "@/lib/whatsapp";
 import { AdminCalendar } from "../../nueva/_components/AdminCalendar";
 import { DayStrip } from "../../nueva/_components/DayStrip";
 import { DurationStepper } from "../../nueva/_components/DurationStepper";
-import { occupancyTag } from "@/components/admin/occupancy-tag";
-import { SlotGrid, type SlotView } from "../../nueva/_components/SlotGrid";
+import { adminSlots, type SlotView } from "@/lib/admin-slots";
+import { SlotGrid } from "../../nueva/_components/SlotGrid";
 import type { DayConsoleData } from "../../nueva/types";
 import { getRescheduleDayAction, rescheduleAction } from "../actions";
 
@@ -199,35 +198,20 @@ function ReschedulePicker({
   const open = avail && !avail.closed ? avail.openMinute : 0;
   const close = avail && !avail.closed ? avail.closeMinute : 0;
 
-  const buildSlot = (m: number, outOfHours: boolean, windowEnd: number): SlotView => {
-    const hour = { start: m, end: m + 60 };
-    const full = { start: m, end: m + duration * 60 };
-    const hits = occupancy.filter((o) => overlaps(hour, o));
-    if (hits.length > 0) {
-      return { minute: m, tag: occupancyTag(hits), disabled: true, warn: false };
-    }
-    if (full.end > windowEnd || occupancy.some((o) => overlaps(full, o))) {
-      return { minute: m, tag: "no alcanza", disabled: true, warn: false };
-    }
-    // A diferencia de crear una cortesía, mover AL pasado no tiene sentido: el
-    // service lo rechaza (target_past) y acá queda deshabilitado.
-    const isPast = date < today || (date === today && m <= nowMin);
-    if (isPast) return { minute: m, tag: "pasado", disabled: true, warn: false };
-    return { minute: m, tag: null, disabled: false, warn: outOfHours };
+  // A diferencia de crear una cortesía, mover AL pasado no tiene sentido: el service lo
+  // rechaza (target_past) y acá queda deshabilitado (sin `allowPast`).
+  const slotRules = {
+    durationHours: duration,
+    occupancy,
+    pastUntil: date < today ? 1440 : date === today ? nowMin : -1,
   };
-
-  const slots: SlotView[] = [];
-  for (let m = open; m + 60 <= close; m += 60) slots.push(buildSlot(m, false, close));
-
+  const slots = adminSlots({ ...slotRules, from: open, to: close });
   // Cortesía: ventana fuera de horario 08:00–24:00 (igual que al crearla). En un
   // día cerrado open=close=0 → toda la ventana queda disponible como OOH.
-  const oohSlots: SlotView[] = [];
-  if (isCourtesy && avail) {
-    for (let m = OOH_START; m + 60 <= OOH_END; m += 60) {
-      if (m >= open && m < close) continue; // ya listado en el horario normal
-      oohSlots.push(buildSlot(m, true, OOH_END));
-    }
-  }
+  const oohSlots: SlotView[] =
+    isCourtesy && avail
+      ? adminSlots({ ...slotRules, from: OOH_START, to: OOH_END, warn: true, skip: { start: open, end: close } })
+      : [];
 
   const selectedSlot =
     start !== null ? ([...slots, ...oohSlots].find((s) => s.minute === start && !s.disabled) ?? null) : null;
