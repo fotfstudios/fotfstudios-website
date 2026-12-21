@@ -233,7 +233,7 @@ export default function BookingConsole({
 
   // La prueba (1 h fija) admite inicios a la media hora: la hora se coordina con el
   // alumno por WhatsApp y puede no calzar en punto (p. ej. 17:30–18:30). El resto de
-  // los tipos siguen en la hora, porque la tarifa de sala se cobra por hora entera.
+  // los tipos siguen partiendo en la hora (la duración sí admite medias horas).
   // El dominio y la DB ya aceptan cualquier minuto; esto solo abre el inicio en la UI.
   const startStep = isPrueba ? 30 : 60;
   const mainSlots: SlotView[] = [];
@@ -273,10 +273,9 @@ export default function BookingConsole({
       : null;
 
   // Cotización en vivo (también para cortesía: valor de referencia). Debounce + abort.
-  // Solo en horas enteras: el motor no cotiza fracciones (una cortesía de 1,5 h va sin valor).
   // La prueba tiene precio fijo: no se cotiza con el motor.
   const quoteKey =
-    !isPrueba && selectedStart !== null && Number.isInteger(duration)
+    !isPrueba && selectedStart !== null
       ? `${date}|${selectedStart}|${duration}|${rec}|${extras.join(",")}`
       : null;
   useEffect(() => {
@@ -542,13 +541,11 @@ export default function BookingConsole({
                 setDiscountOn(false);
                 setWalkInOpen(false);
               }
-              // Lo que cobra va en horas enteras: al salir de cortesía, 1,5 h vuelve a 1 h.
-              if (durationStepFor(t) === 1 && !Number.isInteger(duration)) setDuration(Math.floor(duration));
             }}
           />
           <p className="mt-2.5 label-sm text-bone-quiet">
             {isCortesia
-              ? "Sin cobro ni boleta. Admite medias horas y horarios fuera de apertura."
+              ? "Sin cobro ni boleta. Admite horarios fuera de apertura."
               : isPrueba
                 ? `Sesión guiada de 1 h a ${formatCLP(trialPrice)}. Sin PIN: la recibes tú. Al pagarse deja un crédito de 7 días para inscribirse.`
                 : "Se cobra la tarifa de la sala. El pago se registra en la caja."}

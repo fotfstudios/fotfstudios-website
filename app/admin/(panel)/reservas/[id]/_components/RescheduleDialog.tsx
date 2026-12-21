@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DateTime } from "luxon";
+import { fmtHours } from "@/components/admin/format";
 import { Dialog } from "@/components/admin/ui/Dialog";
 import { Icon } from "@/components/admin/ui/icons";
 import { Skeleton } from "@/components/admin/ui/Skeleton";
@@ -40,7 +41,7 @@ export function RescheduleDialog(props: {
   today: string;
   maxDate: string;
   initialMonth: string;
-  /** Duración real de la reserva actual (horas enteras) — el picker parte ahí, no en 1h. */
+  /** Duración real de la reserva actual (en medias horas) — el picker parte ahí, no en 1h. */
   initialDuration: number;
   /** Horario actual (fecha local + minutos): se dibuja aparte y no se puede "reagendar" a sí mismo. */
   current: { date: string; start: number; end: number };
@@ -362,7 +363,7 @@ function ReschedulePicker({
   const dayLabel = DateTime.fromISO(date).setLocale("es").toFormat("ccc d LLL");
   const selectionLabel =
     selectedStart !== null
-      ? `${dayLabel} · ${hhmm(selectedStart)}–${hhmm(selectedStart + effectiveDuration * 60)} · ${effectiveDuration}h`
+      ? `${dayLabel} · ${hhmm(selectedStart)}–${hhmm(selectedStart + effectiveDuration * 60)} · ${fmtHours(effectiveDuration)}`
       : null;
 
   if (done) {
@@ -435,6 +436,7 @@ function ReschedulePicker({
                 maxDuration={maxDuration}
                 volumeDiscounts={volumeDiscounts}
                 onChange={setDuration}
+                step={0.5}
               />
             </div>
           </div>

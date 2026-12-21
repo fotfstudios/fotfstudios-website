@@ -40,7 +40,7 @@ export interface RatePlan {
 export interface QuoteInput {
   weekday: number; // 0..6
   startMinute: number; // minuto del día
-  durationHours: number; // bloques enteros de 1h
+  durationHours: number; // en medias horas (1, 1.5, 2…)
   addonKeys?: string[];
 }
 

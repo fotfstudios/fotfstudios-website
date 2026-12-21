@@ -106,7 +106,7 @@ export class AvailabilityService {
    * motor de tarifas solo mira franjas de precio (que cubren horas en que la sala está
    * cerrada), así que sin esto un POST directo reservaba a las 03:00, a las 10:30 o a un año
    * (auditoría 2026-10-12). Misma regla que la grilla (`validStarts`): horario de apertura,
-   * en la hora, anticipación mínima y horizonte. La exclusion constraint sigue siendo la
+   * en la hora, horas enteras, anticipación mínima y horizonte. La exclusion constraint sigue siendo la
    * verdad para `slot_taken`; acá solo se adelanta el aviso.
    */
   async checkOnlineSlot(
@@ -116,6 +116,8 @@ export class AvailabilityService {
     durationHours: number,
     now: Date = new Date(),
   ): Promise<Result<true, OnlineSlotError>> {
+    // El motor cotiza medias horas (las vende el admin); la web solo horas enteras.
+    if (!Number.isInteger(durationHours)) return err("outside_hours");
     const range = await this.getRangeAvailability(resourceId, date, 1, now);
     if (!range.ok) return err("outside_hours");
     const day = range.value.days[0];

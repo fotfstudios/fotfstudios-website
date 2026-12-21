@@ -80,6 +80,25 @@ describe("CheckoutService.createBooking", () => {
     expect(Number(held.rows[0].n)).toBe(1);
   });
 
+  it("1,5 h: persiste hold de 90 min y líneas enteras que suman el total", async () => {
+    const r = await checkout.createBooking({
+      resourceId,
+      date: MON,
+      startMinute: 960,
+      durationHours: 1.5,
+      customer: { name: "Media hora", email: "media@e.cl" },
+    });
+    expect(r.ok && r.value.amount).toBe(17490); // 1 h valle + 0,5 h punta semana
+    if (!r.ok) return;
+    const lines = await pg.query<{ s: string }>("select sum(subtotal_clp)::text s from order_lines where order_id=$1", [r.value.orderId]);
+    expect(Number(lines.rows[0].s)).toBe(17490);
+    const res = await pg.query<{ m: string }>(
+      "select (extract(epoch from ends_at - starts_at) / 60)::int::text m from reservations where order_id=$1",
+      [r.value.orderId],
+    );
+    expect(res.rows[0].m).toBe("90");
+  });
+
   it("persiste el consentimiento T&C en el pedido (source/version/at)", async () => {
     const r = await checkout.createBooking({
       resourceId,

@@ -655,10 +655,11 @@ async function rescheduleDialogProps(b: AdminBookingDetail, isCourtesy: boolean)
     today,
     maxDate: DateTime.fromISO(today).plus({ days: 180 }).toFormat("yyyy-MM-dd"),
     initialMonth: today.slice(0, 7),
-    // Arranca el picker en la duración real de la reserva, no siempre en 1h.
+    // Arranca el picker en la duración real de la reserva (en medias horas), no siempre en 1h:
+    // redondear a la hora convertía una de 1,5 h en 2 h y cobraba la diferencia.
     initialDuration: Math.max(
       1,
-      Math.round(DateTime.fromISO(b.endsAt).diff(DateTime.fromISO(b.startsAt), "hours").hours),
+      Math.round(DateTime.fromISO(b.endsAt).diff(DateTime.fromISO(b.startsAt), "hours").hours * 2) / 2,
     ),
     // Horario ACTUAL en minutos locales: el picker lo dibuja como "tu reserva actual" (sigue
     // elegible, para mover dentro/alrededor de sí misma) y bloquea confirmar el mismo horario.

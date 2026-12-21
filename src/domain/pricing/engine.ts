@@ -8,6 +8,8 @@ import { err, ok, type Result } from "@/src/domain/shared/result";
 import type { AddonLine, Quote, QuoteInput, RatePlan, RateTier, TierLine } from "./types";
 
 const HOUR = 60;
+/** Bloque mínimo de cobro: media hora (el admin vende 1,5 h; la web, solo horas enteras). */
+const BLOCKS_PER_HOUR = 2;
 
 /** Franja aplicable a (día, minuto); desempata por prioridad y monto. */
 export function rateForSlot(plan: Pick<RatePlan, "tiers">, weekday: number, minute: number): RateTier | null {
@@ -28,23 +30,25 @@ export function volumePctFor(plan: RatePlan, hours: number): number {
 
 export function quote(plan: RatePlan, input: QuoteInput): Result<Quote, string> {
   const { weekday, startMinute, durationHours } = input;
-  if (!Number.isInteger(durationHours) || durationHours < plan.minHours) {
-    return err(`duración inválida (mínimo ${plan.minHours}h, bloques de 1h)`);
+  const blocks = durationHours * BLOCKS_PER_HOUR;
+  if (!Number.isInteger(blocks) || durationHours < plan.minHours) {
+    return err(`duración inválida (mínimo ${plan.minHours}h, bloques de media hora)`);
   }
 
-  // Suma por franja, hora a hora.
+  // Suma por franja, de a media hora: cada una vale la mitad de la tarifa de SU franja.
   const byTier = new Map<string, TierLine>();
-  let roomSubtotal = 0;
-  for (let i = 0; i < durationHours; i++) {
-    const minute = startMinute + i * HOUR;
+  for (let i = 0; i < blocks; i++) {
+    const minute = startMinute + (i * HOUR) / BLOCKS_PER_HOUR;
     const tier = rateForSlot(plan, weekday, minute);
     if (!tier) return err(`sin tarifa para el minuto ${minute} (día ${weekday})`);
-    roomSubtotal += tier.amount;
     const line = byTier.get(tier.key) ?? { key: tier.key, hours: 0, rate: tier.amount, subtotal: 0 };
-    line.hours += 1;
-    line.subtotal += tier.amount;
+    line.hours += 1 / BLOCKS_PER_HOUR;
+    line.subtotal += tier.amount / BLOCKS_PER_HOUR;
     byTier.set(tier.key, line);
   }
+  // Media hora de una tarifa impar deja 0,5 pesos: cada línea se redondea a CLP entero.
+  const tierLines = [...byTier.values()].map((l) => ({ ...l, subtotal: Math.round(l.subtotal) }));
+  const roomSubtotal = tierLines.reduce((s, l) => s + l.subtotal, 0);
 
   // Add-ons (no entran al descuento por volumen). 'per_hour' escala con la duración
   // (p. ej. la sesión 1:1 guiada: tarifa/hora × horas); el resto es monto fijo.
@@ -52,7 +56,7 @@ export function quote(plan: RatePlan, input: QuoteInput): Result<Quote, string> 
   for (const key of input.addonKeys ?? []) {
     const a = plan.addons.find((x) => x.key === key);
     if (!a) return err(`add-on desconocido: ${key}`);
-    const amount = a.kind === "per_hour" ? a.amount * durationHours : a.amount;
+    const amount = a.kind === "per_hour" ? Math.round(a.amount * durationHours) : a.amount;
     addonLines.push({ key: a.key, name: a.name, amount });
   }
   const addonsTotal = addonLines.reduce((s, a) => s + a.amount, 0);
@@ -64,7 +68,7 @@ export function quote(plan: RatePlan, input: QuoteInput): Result<Quote, string> 
   const tax = taxFromGrossInclusive(total, plan.taxPct);
 
   return ok({
-    tierLines: [...byTier.values()],
+    tierLines,
     addonLines,
     roomSubtotal,
     volumePct,

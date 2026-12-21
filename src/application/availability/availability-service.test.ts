@@ -99,6 +99,8 @@ describe("AvailabilityService.checkOnlineSlot (checkout público)", () => {
     expect(await check(svc(), "2026-06-02", 660, 2)).toEqual({ ok: false, error: "outside_hours" }); // pasa el cierre
     expect(await check(svc(), "2026-06-02", 630)).toEqual({ ok: false, error: "outside_hours" }); // 10:30
     expect(await check(svc(), "2026-06-02", 600.5)).toEqual({ ok: false, error: "outside_hours" });
+    // Las medias horas son solo del admin: la web vende horas enteras.
+    expect(await check(svc(), "2026-06-02", 600, 1.5)).toEqual({ ok: false, error: "outside_hours" });
     expect(await check(svc(), "2026-06-07", 600)).toEqual({ ok: false, error: "outside_hours" }); // domingo
   });
 
