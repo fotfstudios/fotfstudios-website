@@ -374,7 +374,7 @@ isOneToOne: false
     },{
       foreignKeyName: "course_practice_redemptions_reservation_id_fkey"
       columns: ["reservation_id"]
-isOneToOne: true
+isOneToOne: false
       referencedRelation: "reservations"
       referencedColumns: ["id"]
     }
@@ -1377,6 +1377,9 @@ isOneToOne: false
                            },
 "redeem_practice_hours":
 { Args: { "p_ends": string,"p_enrollment": string,"p_hours": number,"p_starts": string }; Returns: string
+                           },
+"redeem_practice_hours_together":
+{ Args: { "p_ends": string,"p_enrollments": (string)[],"p_hours": number,"p_starts": string }; Returns: string
                            },
 "refund_points_order":
 { Args: { "p_order": string,"p_ref"?: string,"p_restore": number }; Returns: undefined
