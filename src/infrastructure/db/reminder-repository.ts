@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { REMINDER_KINDS } from "@/src/domain/scheduling/reservation-kind";
 import type { ReminderRepository } from "@/src/application/reminders/reminder-service";
 import type { Database } from "./database.types";
+import { PRACTICE_PEOPLE, practicePeople, toPerson } from "./session-people";
 
 /** Ventana del recordatorio: empieza en (ahora+2 h, ahora+24 h]; reservada hace ≥ 12 h. */
 export const REMINDER_WINDOW = { minHoursAhead: 2, maxHoursAhead: 24, minAgeHours: 12 } as const;
@@ -14,7 +15,7 @@ export class SupabaseReminderRepository implements ReminderRepository {
     const { data, error } = await this.db
       .from("reservations")
       .select(
-        "id, kind, order_id, starts_at, ends_at, customer_name, customer_email, customer_phone, customers(phone, whatsapp_opt_in), course_sessions(n, title, instructor)",
+        `id, kind, order_id, starts_at, ends_at, customer_name, customer_email, customer_phone, customers(phone, whatsapp_opt_in), course_sessions(n, title, instructor, course_generations(course_enrollments(id, seat_no, status, student_name, student_email, student_phone, customers(phone, whatsapp_opt_in)))), ${PRACTICE_PEOPLE}`,
       )
       .in("kind", [...REMINDER_KINDS])
       .eq("status", "confirmed")
@@ -35,6 +36,8 @@ export class SupabaseReminderRepository implements ReminderRepository {
       trial: r.kind === "prueba",
       phone: r.customers?.phone ?? r.customer_phone,
       whatsappOptIn: r.customers?.whatsapp_opt_in ?? false,
+      // Clase guiada: siempre todos los del programa. Práctica: quienes la agendaron.
+      people: r.kind === "curso" ? sessionPeople(r.course_sessions) : practicePeople(r.course_practice_redemptions),
     }));
   }
 
@@ -54,6 +57,18 @@ export class SupabaseReminderRepository implements ReminderRepository {
     const { error } = await this.db.from("reservations").update({ reminder_sent_at: null }).eq("id", reservationId);
     if (error) throw new Error(error.message);
   }
+}
+
+type EnrollmentRow = Parameters<typeof toPerson>[0] & { status: string };
+type SessionPeopleRow = { course_generations: { course_enrollments: EnrollmentRow[] } | null };
+
+/** Los alumnos pagados del programa de la sesión, por cupo (mismo criterio que el contacto de la reserva). */
+function sessionPeople(s: SessionPeopleRow | SessionPeopleRow[] | null) {
+  const one = Array.isArray(s) ? s[0] : s;
+  return (one?.course_generations?.course_enrollments ?? [])
+    .filter((e) => e.status === "pagada")
+    .sort((a, b) => a.seat_no - b.seat_no)
+    .map(toPerson);
 }
 
 /** Uno-a-uno (course_sessions.reservation_id es único); PostgREST puede devolver arreglo. */

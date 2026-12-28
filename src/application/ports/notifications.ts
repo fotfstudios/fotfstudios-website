@@ -24,6 +24,15 @@ export interface OrderEmailData {
   whatsappOptIn?: boolean;
 }
 
+/** Una persona que va a una sesión del curso (en dúo son dos por reserva). */
+export interface SessionPerson {
+  enrollmentId?: string;
+  name: string | null;
+  email: string | null;
+  phone?: string | null;
+  whatsappOptIn?: boolean;
+}
+
 /** Contacto vigente de una reserva SIN pedido (práctica, cortesía): horario + ficha. */
 export interface ReservationContact {
   reservationId: string;
@@ -35,6 +44,8 @@ export interface ReservationContact {
   whatsappOptIn: boolean;
   startsAt: string;
   endsAt: string;
+  /** Práctica del curso: quiénes van, por cupo (dos si practican juntos). Vacío = el contacto de arriba. */
+  people?: SessionPerson[];
 }
 
 export interface NotificationRepository {

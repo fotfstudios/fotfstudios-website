@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NotificationRepository, OrderEmailData, ReservationContact } from "@/src/application/ports/notifications";
 import type { Database } from "./database.types";
+import { PRACTICE_PEOPLE, practicePeople } from "./session-people";
 
 export class SupabaseNotificationRepository implements NotificationRepository {
   constructor(private readonly db: SupabaseClient<Database>) {}
@@ -49,7 +50,7 @@ export class SupabaseNotificationRepository implements NotificationRepository {
   async getReservationContact(reservationId: string): Promise<ReservationContact | null> {
     const { data: r } = await this.db
       .from("reservations")
-      .select("id, starts_at, ends_at, customer_name, customer_email, customer_phone, customers(phone, whatsapp_opt_in)")
+      .select(`id, starts_at, ends_at, customer_name, customer_email, customer_phone, customers(phone, whatsapp_opt_in), ${PRACTICE_PEOPLE}`)
       .eq("id", reservationId)
       .maybeSingle();
     if (!r) return null;
@@ -62,6 +63,7 @@ export class SupabaseNotificationRepository implements NotificationRepository {
       whatsappOptIn: r.customers?.whatsapp_opt_in ?? false,
       startsAt: r.starts_at,
       endsAt: r.ends_at,
+      people: practicePeople(r.course_practice_redemptions),
     };
   }
 

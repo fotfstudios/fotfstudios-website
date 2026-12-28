@@ -1,3 +1,4 @@
+import { sessionRecipients } from "./session-recipients";
 import { DateTime } from "luxon";
 import { formatSessionParts, formatSessionWhen, type SessionParts } from "./format-when";
 import { manualHoldDeadline } from "@/src/domain/scheduling/manual-hold-deadline";
@@ -7,7 +8,7 @@ import type { WhatsAppOutbox } from "@/src/application/ports/whatsapp";
 import { waTemplate, type WaEvent, type WaParams } from "@/src/application/whatsapp/templates";
 import { waRecipient } from "@/src/domain/contact/whatsapp-recipient";
 import { randomUUID } from "node:crypto";
-import type { NotificationRepository } from "@/src/application/ports/notifications";
+import type { NotificationRepository, SessionPerson } from "@/src/application/ports/notifications";
 import { formatCLP } from "@/src/domain/money/money";
 import { isOfflineMethod, paymentMethodLabel } from "@/src/domain/money/payment-method";
 import { orderShort } from "@/src/domain/shared/order-number";
@@ -315,6 +316,8 @@ export class NotificationService {
     reservationId?: string;
     phone?: string | null;
     whatsappOptIn?: boolean | null;
+    /** Segunda persona del dúo: su WhatsApp no choca con el de la primera. */
+    dedupeSuffix?: string;
   }): Promise<boolean> {
     if (!input.email) return false;
     const when = this.when(input.startsAt, input.endsAt ?? null);
@@ -332,7 +335,7 @@ export class NotificationService {
         "access_pin",
         { nombre: input.name ?? "", hora: DateTime.fromISO(input.startsAt).setZone(this.config.tz).toFormat("HH:mm"), pin: input.code },
         {
-          dedupeKey: `access_pin:${input.reservationId}:${input.code}`,
+          dedupeKey: `access_pin:${input.reservationId}:${input.code}${input.dedupeSuffix ?? ""}`,
           expiresAt: new Date(new Date(input.startsAt).getTime() + ACCESS_PIN_GRACE_MS),
           entity: { kind: "reservation", id: input.reservationId },
         },
@@ -355,6 +358,8 @@ export class NotificationService {
     reservationId?: string;
     phone?: string | null;
     whatsappOptIn?: boolean | null;
+    /** Segunda persona del dúo: su WhatsApp no choca con el de la primera. */
+    dedupeSuffix?: string;
   }): Promise<boolean> {
     if (!input.email) return false;
     const statusUrl = input.orderId
@@ -370,7 +375,7 @@ export class NotificationService {
     });
     if (input.reservationId) {
       await this.waCustomer(input, "session_reminder", { nombre: input.name ?? "", fecha: when, direccion: this.config.address }, {
-        dedupeKey: `session_reminder:${input.reservationId}`,
+        dedupeKey: `session_reminder:${input.reservationId}${input.dedupeSuffix ?? ""}`,
         expiresAt: input.startsAt,
         entity: { kind: "reservation", id: input.reservationId },
       });
@@ -1363,7 +1368,16 @@ export class NotificationService {
   /** Práctica libre agendada o cancelada → al alumno de ese cupo. Solo correo. */
   async notifyPractice(
     event: "booked" | "released",
-    input: { name: string | null; email: string | null; reservationId: string; startsAt: string; endsAt: string; hoursLeft: number },
+    input: {
+      name: string | null;
+      email: string | null;
+      reservationId: string;
+      startsAt: string;
+      endsAt: string;
+      hoursLeft: number;
+      /** Con quién practica (dúo agendado en conjunto). */
+      withName?: string;
+    },
   ): Promise<boolean> {
     if (!input.email) return false;
     const ctx = this.courseCtx();
@@ -1373,7 +1387,7 @@ export class NotificationService {
       const ev = this.calendarEvent(`r-${input.reservationId}`, input.startsAt, input.endsAt, null);
       await this.mailer.send({
         to: input.email,
-        ...practiceBooked({ name: input.name, when, hoursLeft: input.hoursLeft, parts: this.parts(input.startsAt, input.endsAt) }, ctx),
+        ...practiceBooked({ name: input.name, when, hoursLeft: input.hoursLeft, withName: input.withName, parts: this.parts(input.startsAt, input.endsAt) }, ctx),
         attachments: [{ filename: "practica-fotf.ics", content: buildIcs(ev) }],
       });
     } else {
@@ -1401,8 +1415,8 @@ export class NotificationService {
     oldStartsAt: string;
     oldEndsAt: string | null;
     accessLoaded: boolean;
-    /** Solo si cambió la duración: lo que le queda de práctica después del ajuste. */
-    hoursLeft?: number;
+    /** Solo si cambió la duración: lo que le queda a cada inscripción después del ajuste. */
+    hoursLeft?: { enrollmentId: string; hoursLeft: number }[];
   }): Promise<{ owner: boolean; customer: boolean }> {
     const sent = { owner: false, customer: false };
     const c = await this.repo.getReservationContact(input.reservationId);
@@ -1429,13 +1443,15 @@ export class NotificationService {
         console.error("[notify:practice-moved:owner]", input.reservationId, e);
       }
     }
-    if (c.email) {
+    const people = sessionRecipients({ customerName: c.name, customerEmail: c.email, ...c });
+    for (const person of people) {
+      const left = input.hoursLeft?.find((s) => s.enrollmentId === person.enrollmentId) ?? input.hoursLeft?.[0];
       // Mismo evento (y uid) que practiceBooked: el calendario lo ACTUALIZA.
       const ev = this.calendarEvent(`r-${input.reservationId}`, c.startsAt, c.endsAt, null);
       try {
         await this.mailer.send({
-          to: c.email,
-          ...practiceMoved({ name: c.name, before, after, hoursLeft: input.hoursLeft }, this.courseCtx()),
+          to: person.email,
+          ...practiceMoved({ name: person.name, before, after, hoursLeft: left?.hoursLeft }, this.courseCtx()),
           attachments: [{ filename: "practica-fotf.ics", content: buildIcs(ev) }],
         });
         sent.customer = true;
@@ -1459,11 +1475,15 @@ export class NotificationService {
         entity: { kind: "reservation", id: input.reservationId },
       },
     );
-    await this.waCustomer(c, "practice_moved", { nombre: c.name ?? "", antes: before, ahora: after }, {
-      dedupeKey: `practice_moved:${input.reservationId}:${c.startsAt}`,
-      expiresAt: c.startsAt,
-      entity: { kind: "reservation", id: input.reservationId },
-    });
+    // El WhatsApp no depende del email: alguien puede tener solo celular.
+    const contacts: SessionPerson[] = c.people?.length ? c.people : [c];
+    for (const [i, person] of contacts.entries()) {
+      await this.waCustomer(person, "practice_moved", { nombre: person.name ?? "", antes: before, ahora: after }, {
+        dedupeKey: `practice_moved:${input.reservationId}:${c.startsAt}${i === 0 ? "" : `:${person.enrollmentId ?? i}`}`,
+        expiresAt: c.startsAt,
+        entity: { kind: "reservation", id: input.reservationId },
+      });
+    }
     return sent;
   }
 

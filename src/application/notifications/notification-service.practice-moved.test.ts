@@ -152,3 +152,19 @@ describe("notifyPracticeMoved — WhatsApp", () => {
     expect(await b.service.notifyPracticeMoved(input())).toEqual({ owner: true, customer: true });
   });
 });
+
+it("práctica en conjunto: correo y WhatsApp a cada uno, con SU saldo", async () => {
+  const people = [
+    { enrollmentId: "a", name: "Ana", email: "ana@e.cl", phone: "+56912345678", whatsappOptIn: true },
+    { enrollmentId: "b", name: "Benja", email: "benja@e.cl", phone: "+56987654321", whatsappOptIn: true },
+  ];
+  const { service, mailer, wa } = make({ contact: contact({ name: "Ana y Benja", people }) });
+  await service.notifyPracticeMoved(
+    input({ hoursLeft: [{ enrollmentId: "a", hoursLeft: 2 }, { enrollmentId: "b", hoursLeft: 3.5 }] }),
+  );
+  expect(mailTo(mailer, "ana@e.cl")!.text).toContain("2 horas de práctica");
+  expect(mailTo(mailer, "benja@e.cl")!.text).toContain("3,5 horas de práctica");
+  const student = wa.filter((e) => e.event === "practice_moved");
+  expect(student).toHaveLength(2);
+  expect(new Set(student.map((e) => e.dedupeKey)).size).toBe(2);
+});

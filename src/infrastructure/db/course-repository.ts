@@ -24,6 +24,7 @@ import type {
   StudentCourseView,
   NewEnrollment,
   NewProgram,
+  PracticeSeatRow,
   TrialCreditRow,
 } from "@/src/application/ports/course";
 import {
@@ -40,6 +41,7 @@ import { type CourseCredit, creditDiscount, creditExpiryFrom, isCreditApplicable
 import type { GiftMeta } from "@/src/domain/course/gift";
 import type { CourseSessionPlan } from "@/src/domain/course/sessions";
 import type { Database } from "./database.types";
+import { embedList } from "./session-people";
 import { retryOnDeadlock } from "./rpc-retry";
 
 /**
@@ -709,6 +711,42 @@ export class SupabaseCourseRepository
     return data as unknown as string;
   }
 
+  async redeemPracticeTogether(
+    enrollmentIds: string[],
+    p: { startsAt: string; endsAt: string; hours: number },
+  ): Promise<string> {
+    const { data, error } = await retryOnDeadlock(() =>
+      this.db.rpc("redeem_practice_hours_together", {
+        p_enrollments: enrollmentIds,
+        p_starts: p.startsAt,
+        p_ends: p.endsAt,
+        p_hours: p.hours,
+      }),
+    );
+    if (error) throw new Error(error.message);
+    return data;
+  }
+
+  async practiceSeats(reservationId: string): Promise<PracticeSeatRow[]> {
+    const { data, error } = await this.db
+      .from("course_practice_redemptions")
+      .select(
+        "hours, course_enrollments(id, seat_no, student_name, student_email, practice_hours_total, practice_hours_redeemed)",
+      )
+      .eq("reservation_id", reservationId)
+      .is("released_at", null);
+    if (error) throw new Error(error.message);
+    return (data ?? [])
+      .sort((a, b) => a.course_enrollments.seat_no - b.course_enrollments.seat_no)
+      .map(({ hours, course_enrollments: e }) => ({
+        enrollmentId: e.id,
+        name: e.student_name,
+        email: e.student_email,
+        hours,
+        left: Math.max(0, e.practice_hours_total - e.practice_hours_redeemed),
+      }));
+  }
+
   async releasePracticeHours(reservationId: string): Promise<void> {
     const { error } = await this.db.rpc("release_practice_hours", { p_reservation: reservationId });
     if (error) throw new Error(error.message);
@@ -756,6 +794,7 @@ export class SupabaseCourseRepository
       old_hours: number;
       new_hours: number;
       hours_left: number;
+      seats?: { enrollment_id: string; hours_left: number }[];
     };
     return {
       oldStartsAt: m.old_starts_at,
@@ -765,7 +804,11 @@ export class SupabaseCourseRepository
       accessLoaded: m.access_loaded,
       oldHours: Number(m.old_hours),
       newHours: Number(m.new_hours),
-      hoursLeft: Number(m.hours_left),
+      // Sin `seats` (DB anterior a 20261228120000) la práctica es de una sola inscripción.
+      seats: (m.seats ?? [{ enrollment_id: m.enrollment_id, hours_left: m.hours_left }]).map((s) => ({
+        enrollmentId: s.enrollment_id,
+        hoursLeft: Number(s.hours_left),
+      })),
     };
   }
 
@@ -773,7 +816,7 @@ export class SupabaseCourseRepository
     const { data, error } = await this.db
       .from("course_practice_redemptions")
       .select(
-        "id, reservation_id, hours, released_at, reservations(starts_at, ends_at, access_code, access_loaded_at, access_removed_at)",
+        "id, reservation_id, hours, released_at, reservations(starts_at, ends_at, access_code, access_loaded_at, access_removed_at, course_practice_redemptions(enrollment_id, course_enrollments(student_name)))",
       )
       .eq("enrollment_id", enrollmentId)
       .order("created_at", { ascending: true });
@@ -785,6 +828,9 @@ export class SupabaseCourseRepository
       startsAt: r.reservations?.starts_at ?? null,
       endsAt: r.reservations?.ends_at ?? null,
       releasedAt: r.released_at,
+      sharedWith: embedList(r.reservations?.course_practice_redemptions)
+        .filter((o) => o.enrollment_id !== enrollmentId)
+        .map((o) => o.course_enrollments.student_name),
       accessLoaded: !!r.reservations?.access_code && !!r.reservations.access_loaded_at && !r.reservations.access_removed_at,
     }));
   }
@@ -1046,7 +1092,7 @@ export class SupabaseCourseRepository
             .map((s) => ({ n: s.n, title: s.title, startsAt: s.startsAt, endsAt: s.endsAt, status: s.status })),
           practice: practicas
             .filter((p) => !p.releasedAt && p.startsAt && p.endsAt)
-            .map((p) => ({ startsAt: p.startsAt!, endsAt: p.endsAt!, hours: p.hours }))
+            .map((p) => ({ startsAt: p.startsAt!, endsAt: p.endsAt!, hours: p.hours, sharedWith: p.sharedWith }))
             .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
         };
       }),

@@ -403,7 +403,7 @@ const hoursNum = (h: number) => h.toLocaleString("es-CL");
 
 /** Hora de práctica libre agendada: el alumno entra solo, con su PIN. */
 export function practiceBooked(
-  v: { name: string | null; when: string; hoursLeft: number; parts?: SessionParts },
+  v: { name: string | null; when: string; hoursLeft: number; withName?: string; parts?: SessionParts },
   ctx: CourseCtx,
 ): EmailContent {
   const quedan = practiceLeftLine(v.hoursLeft);
@@ -413,14 +413,14 @@ export function practiceBooked(
     eyebrow: "Curso de DJ · práctica libre",
     title: "Agendamos tu práctica libre",
     body: `${p(hola(v.name, `la sala es tuya el ${b(esc(v.when))}.`), "0 0 28px")}
-${ticket([...sessionRows(v), placeRow(ctx), { label: "Saldo", value: `${hoursNum(v.hoursLeft)} h ${quiet("de práctica")}` }])}
+${ticket([...sessionRows(v), placeRow(ctx), ...(v.withName ? [{ label: "Con", value: esc(v.withName) }] : []), { label: "Saldo", value: `${hoursNum(v.hoursLeft)} h ${quiet("de práctica")}` }])}
 ${gap(12)}${callout("Acceso", `Entras solo: tu ${b("código de acceso te llega por email (y por WhatsApp si lo activaste) 10 minutos antes")} (revisa spam).`)}
 ${gap(24)}${p(`${quedan} de práctica incluidas en tu curso.`, "0 0 28px")}
 ${cta("Cómo llegar", ctx.mapsUrl)}
 ${ghosts([["Ver mi curso", ctx.courseUrl], ["WhatsApp", ctx.whatsappUrl]])}`,
     footer: courseFooter(ctx),
   });
-  const text = `Agendamos tu práctica libre: ${v.when}. ${ctx.address}. Entras solo: tu código de acceso te llega por email (y por WhatsApp si lo activaste) 10 minutos antes (revisa spam). ${quedan} de práctica incluidas en tu curso. Ver mi curso: ${ctx.courseUrl}. WhatsApp: ${ctx.whatsappUrl}`;
+  const text = `Agendamos tu práctica libre: ${v.when}. ${ctx.address}. ${v.withName ? `Practicas con ${v.withName}. ` : ""}Entras solo: tu código de acceso te llega por email (y por WhatsApp si lo activaste) 10 minutos antes (revisa spam). ${quedan} de práctica incluidas en tu curso. Ver mi curso: ${ctx.courseUrl}. WhatsApp: ${ctx.whatsappUrl}`;
   return { template: "practiceBooked", subject: `Práctica libre agendada · ${v.when}`, html, text };
 }
 

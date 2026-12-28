@@ -1,4 +1,6 @@
 import type { NotificationService } from "@/src/application/notifications/notification-service";
+import { sendToEach, sessionRecipients } from "@/src/application/notifications/session-recipients";
+import type { SessionPerson } from "@/src/application/ports/notifications";
 
 /** Lo que el barrido necesita del repositorio; el adaptador vive en reminder-repository. */
 export interface ReminderRepository {
@@ -22,6 +24,8 @@ export interface ReminderRepository {
       /** Para el WhatsApp (celular de la ficha y su consentimiento). */
       phone?: string | null;
       whatsappOptIn?: boolean;
+      /** Curso: quiénes van (en dúo, dos). Vacío = el contacto de la reserva. */
+      people?: SessionPerson[];
     }[]
   >;
   /** Reclama `reminder_sent_at` solo si estaba en null. true = esta corrida lo marcó. */
@@ -52,7 +56,8 @@ export class ReminderService {
     let sent = 0;
     let skippedNoEmail = 0;
     for (const r of await this.repo.remindersDue()) {
-      if (!r.customerEmail) {
+      const people = sessionRecipients(r);
+      if (people.length === 0) {
         skippedNoEmail++;
         continue;
       }
@@ -69,24 +74,30 @@ export class ReminderService {
           });
         } else if (r.course) {
           // Sin plantilla de WhatsApp para la sesión guiada: solo correo.
-          await this.notifications.notifyCourseSessionReminder({
-            email: r.customerEmail,
-            name: r.customerName,
-            startsAt: r.startsAt,
-            endsAt: r.endsAt,
-            ...r.course,
-          });
+          const course = r.course;
+          await sendToEach(people, "[reminders:send]", r.id, (p) =>
+            this.notifications.notifyCourseSessionReminder({
+              email: p.email,
+              name: p.name,
+              startsAt: r.startsAt,
+              endsAt: r.endsAt,
+              ...course,
+            }),
+          );
         } else {
-          await this.notifications.notifyReminder({
-            email: r.customerEmail,
-            name: r.customerName,
-            orderId: r.orderId,
-            startsAt: r.startsAt,
-            endsAt: r.endsAt,
-            reservationId: r.id,
-            phone: r.phone ?? null,
-            whatsappOptIn: r.whatsappOptIn ?? false,
-          });
+          await sendToEach(people, "[reminders:send]", r.id, (p) =>
+            this.notifications.notifyReminder({
+              email: p.email,
+              name: p.name,
+              orderId: r.orderId,
+              startsAt: r.startsAt,
+              endsAt: r.endsAt,
+              reservationId: r.id,
+              phone: p.phone ?? null,
+              whatsappOptIn: p.whatsappOptIn ?? false,
+              ...(p.dedupeSuffix ? { dedupeSuffix: p.dedupeSuffix } : {}),
+            }),
+          );
         }
         sent++;
       } catch (e) {
