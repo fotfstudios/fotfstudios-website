@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ActionForm } from "@/components/admin/ui/ActionForm";
 import { Button } from "@/components/admin/ui/Button";
 import { Card } from "@/components/admin/ui/Card";
+import { Choice } from "@/components/admin/ui/Choice";
 import { Dialog } from "@/components/admin/ui/Dialog";
 import { Field, Input } from "@/components/admin/ui/Field";
 import { SubmitButton } from "@/components/admin/ui/SubmitButton";
@@ -15,7 +16,16 @@ import { substituteStudentAction } from "../../../actions";
  * La plata no se mueve, así que no hay nota de crédito ni boleta nueva. Con el
  * curso 1:1 ya no existe el traspaso "a la siguiente generación".
  */
-export function SinDinero({ enrollmentId, studentName }: { enrollmentId: string; studentName: string }) {
+export function SinDinero({
+  alumnos,
+  buyerName,
+}: {
+  /** Uno, o los dos del dúo: se reemplaza a UNA persona. */
+  alumnos: { enrollmentId: string; label: string }[];
+  /** A nombre de quién quedó la boleta. */
+  buyerName: string;
+}) {
+  const [enrollmentId, setEnrollmentId] = useState(alumnos[0].enrollmentId);
   const [abierto, setAbierto] = useState(false);
 
   return (
@@ -36,7 +46,17 @@ export function SinDinero({ enrollmentId, studentName }: { enrollmentId: string;
             onDone={() => setAbierto(false)}
             className="flex flex-col gap-5"
           >
-            <input type="hidden" name="enrollmentId" value={enrollmentId} />
+            {alumnos.length > 1 ? (
+              <Choice
+                name="enrollmentId"
+                legend="¿A quién reemplaza?"
+                options={alumnos.map((a) => ({ value: a.enrollmentId, label: a.label }))}
+                value={enrollmentId}
+                onChange={setEnrollmentId}
+              />
+            ) : (
+              <input type="hidden" name="enrollmentId" value={enrollmentId} />
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nombre">
                 <Input name="name" required maxLength={80} />
@@ -49,7 +69,7 @@ export function SinDinero({ enrollmentId, studentName }: { enrollmentId: string;
               <Input name="phone" maxLength={40} />
             </Field>
             <p className="label-sm text-bone-quiet">
-              Cambia quién asiste, no quién pagó: la boleta sigue a nombre de {studentName}.
+              Cambia quién asiste, no quién pagó: la boleta sigue a nombre de {buyerName}.
             </p>
             <div>
               <SubmitButton pendingLabel="Guardando…">Designar reemplazante</SubmitButton>

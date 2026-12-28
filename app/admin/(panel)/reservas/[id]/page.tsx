@@ -27,6 +27,7 @@ import { CobroPendiente } from "./_components/CobroPendiente";
 import { PendingRescheduleCard } from "./_components/PendingRescheduleCard";
 import { RescheduleDialog } from "./_components/RescheduleDialog";
 import { MoverPruebaDialog } from "./_components/MoverPruebaDialog";
+import { joinNames } from "@/src/domain/course/practice-duo";
 import { MoverPracticaDialog } from "@/components/admin/MoverPracticaDialog";
 import { courseDayAction, movePracticeAction } from "../../curso/actions";
 
@@ -230,13 +231,17 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
   // Hora de práctica: se mueve acá (también de duración: el saldo absorbe la diferencia);
   // cancelarla sigue siendo desde la ficha del alumno.
   const canMovePractice = isPractice && b.status === "confirmed" && hasPermission(claims, "course.manage");
-  // Lo que le queda sin agendar: el tope para alargarla. Si no se puede leer, no se alarga.
-  const practiceLibres = canMovePractice
+  // Quiénes van (dos si el dúo practica junto) y lo que les queda sin agendar: el tope para
+  // alargarla. Si no se puede leer, se mueve pero no se alarga.
+  const practiceSeats: { name: string; email: string | null; left: number }[] = isPractice
     ? await courseRepository()
-        .enrollmentById(b.practiceEnrollmentId!)
-        .then((e) => (e ? Math.max(0, e.practiceHoursTotal - e.practiceHoursRedeemed) : 0))
-        .catch(() => 0)
-    : 0;
+        .practiceSeats(b.id)
+        .catch(() => [])
+    : [];
+  if (isPractice && practiceSeats.length === 0) {
+    practiceSeats.push({ name: b.customerName ?? "Sin nombre", email: b.customerEmail, left: 0 });
+  }
+  const practiceTogether = practiceSeats.length > 1;
   const canMoveTrial =
     isTrialSession(b.kind) && (b.status === "held" || b.status === "confirmed") && hasPermission(claims, "reservations.reschedule");
   // Cancelar con un reembolso pendiente en vuelo cruzaría dos flujos de plata a la
@@ -295,7 +300,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
             )}
             {isCourtesy && <span className="label-sm text-gold">Cortesía</span>}
             {isTrialSession(b.kind) && <span className="label-sm text-gold">Prueba del Curso DJ · sin PIN (guiada)</span>}
-            {isPractice && <span className="label-sm text-gold">Práctica · curso DJ</span>}
+            {isPractice && <span className="label-sm text-gold">Práctica · curso DJ{practiceTogether ? " · juntos" : ""}</span>}
           </p>
         </div>
       </header>
@@ -480,7 +485,10 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
           {isPractice && (
             <Card title="Práctica del curso">
               <p className="text-sm leading-relaxed text-bone-dim">
-                Es una hora de práctica libre de un alumno del curso. Muévela a otro horario o cámbiale la duración
+                {practiceTogether
+                  ? `Es una práctica libre en conjunto de ${joinNames(practiceSeats.map((s) => s.name))}: lo que cambies acá es para los dos y ajusta el saldo de cada uno. `
+                  : "Es una hora de práctica libre de un alumno del curso. "}
+                Muévela a otro horario o cámbiale la duración
                 acá (alargarla descuenta de su saldo, acortarla lo devuelve); para cancelarla y devolver la hora a su
                 saldo, ve a su ficha.
               </p>
@@ -493,10 +501,8 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
                     tz={TZ}
                     startsAt={b.startsAt}
                     endsAt={b.endsAt}
-                    studentName={b.customerName}
-                    studentEmail={b.customerEmail}
+                    seats={practiceSeats}
                     accessLoaded={!!b.accessCode && !!b.accessLoadedAt && !b.accessRemovedAt}
-                    libres={practiceLibres}
                   />
                 )}
                 <Link

@@ -9,6 +9,7 @@ import { SubmitButton } from "@/components/admin/ui/SubmitButton";
 import { SlotPicker } from "@/components/admin/SlotPicker";
 import { COURSE_PROGRAM } from "@/src/domain/course/program";
 import { courseDayAction, moveSessionAction, setSessionInstructorAction } from "../../../actions";
+import { ParaElDuo } from "./ParaElDuo";
 
 /**
  * Una sesión se edita en un solo diálogo: la fecha/hora (mover, o re-agendar si
@@ -20,6 +21,7 @@ export function EditarSesionDialog({
   enrollmentId,
   session,
   tz,
+  duo,
 }: {
   enrollmentId: string;
   session: {
@@ -33,6 +35,8 @@ export function EditarSesionDialog({
     instructor: string | null;
   };
   tz: string;
+  /** Nombres del dúo; null en un programa individual. */
+  duo: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const cancelada = session.status === "cancelada";
@@ -45,6 +49,7 @@ export function EditarSesionDialog({
       {open && (
         <Dialog title={`Sesión ${session.n} · ${session.title}`} onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-8">
+            {duo && <ParaElDuo names={duo} />}
             <ActionForm
               action={moveSessionAction}
               success={cancelada ? "Sesión re-agendada." : "Sesión movida."}

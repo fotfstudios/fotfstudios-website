@@ -121,6 +121,9 @@ export default async function CuentaCurso() {
                       >
                         <span className="text-bone">
                           {practiceHoursLabel(p.hours)}
+                          {p.sharedWith.length > 0 && (
+                            <span className="text-bone-quiet"> · con {p.sharedWith.join(" y ")}</span>
+                          )}
                         </span>
                         <span className="ml-auto font-mono text-sm text-bone-dim">
                           {fmtDate(p.startsAt)} · {fmtTimeRange(p.startsAt, p.endsAt)}

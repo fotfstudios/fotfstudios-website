@@ -18,6 +18,7 @@ import {
 } from "../../../actions";
 import { AgendarSesionDialog } from "./AgendarSesionDialog";
 import { EditarSesionDialog } from "./EditarSesionDialog";
+import { ParaElDuo } from "./ParaElDuo";
 
 /**
  * Las sesiones del programa, una por fila, SIEMPRE las 6. Un alumno 1:1 acuerda
@@ -32,6 +33,7 @@ export function Sesiones({
   practiceValidUntil,
   canSchedule,
   tz,
+  duo,
 }: {
   enrollmentId: string;
   sessions: CourseSessionRow[];
@@ -39,6 +41,8 @@ export function Sesiones({
   /** El programa sigue vivo (alguien reservado o pagado). */
   canSchedule: boolean;
   tz: string;
+  /** Nombres del dúo; null en un programa individual. */
+  duo: string | null;
 }) {
   const byN = new Map(sessions.map((s) => [s.n, s]));
   const total = Math.max(COURSE_PROGRAM.sessions, ...sessions.map((s) => s.n));
@@ -55,6 +59,11 @@ export function Sesiones({
         </span>
       }
     >
+      {duo && (
+        <div className="mb-5">
+          <ParaElDuo names={duo} />
+        </div>
+      )}
       <ul className="flex flex-col">
         {rows.map((n) => {
           const s = byN.get(n);
@@ -82,7 +91,7 @@ export function Sesiones({
                 {!s ? (
                   <>
                     <span className="label-sm text-bone-quiet">Por agendar</span>
-                    {canSchedule && <AgendarSesionDialog enrollmentId={enrollmentId} n={n} title={title} tz={tz} />}
+                    {canSchedule && <AgendarSesionDialog enrollmentId={enrollmentId} n={n} title={title} tz={tz} duo={duo} />}
                   </>
                 ) : (
                   <>
@@ -91,6 +100,7 @@ export function Sesiones({
                       <EditarSesionDialog
                         enrollmentId={enrollmentId}
                         tz={tz}
+                        duo={duo}
                         session={{
                           id: s.id,
                           n: s.n,
@@ -120,7 +130,7 @@ export function Sesiones({
                           hidden={{ sessionId: s.id, enrollmentId }}
                           trigger={{ label: "Cancelar", variant: "ghost", size: "sm" }}
                           title={`Cancelar la sesión ${s.n}`}
-                          message="Libera la sala. Para cambiar la fecha usa Editar; una sesión cancelada se puede re-agendar después."
+                          message={`Libera la sala${duo ? " para los dos" : ""}. Para cambiar la fecha usa Editar; una sesión cancelada se puede re-agendar después.`}
                           cta="Cancelar sesión"
                           success="Sesión cancelada."
                         />
