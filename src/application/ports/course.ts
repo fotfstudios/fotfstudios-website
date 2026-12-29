@@ -155,6 +155,16 @@ export interface CourseLeadRepository {
   nuevasCount(): Promise<number>;
 }
 
+/** Un alumno en una práctica agendada. */
+export interface PracticeSeatRow {
+  enrollmentId: string;
+  name: string;
+  email: string;
+  hours: number;
+  /** Horas sin agendar. */
+  left: number;
+}
+
 export interface CourseEnrollmentRow {
   id: string;
   generationId: string;
@@ -242,7 +252,14 @@ export interface CourseEnrollmentRepository {
     enrollmentId: string,
     p: { startsAt: string; endsAt: string; hours: number },
   ): Promise<string>;
-  /** Cancela una práctica y devuelve la hora al saldo. Idempotente. */
+  /** Práctica en conjunto (dúo): una reserva que descuenta `hours` del saldo de cada uno. */
+  redeemPracticeTogether(
+    enrollmentIds: string[],
+    p: { startsAt: string; endsAt: string; hours: number },
+  ): Promise<string>;
+  /** Quiénes van a una práctica vigente, por cupo, con lo que les queda sin agendar. */
+  practiceSeats(reservationId: string): Promise<PracticeSeatRow[]>;
+  /** Cancela una práctica y devuelve la hora al saldo de cada uno. Idempotente. */
   releasePracticeHours(reservationId: string): Promise<void>;
   /**
    * Suma (+) o corrige (−) las horas de práctica de una inscripción pagada (RPC
@@ -273,7 +290,8 @@ export interface CourseEnrollmentRepository {
     accessLoaded: boolean;
     oldHours: number;
     newHours: number;
-    hoursLeft: number;
+    /** Saldo final de cada inscripción de la práctica, por cupo. */
+    seats: { enrollmentId: string; hoursLeft: number }[];
   }>;
   practiceRedemptions(enrollmentId: string): Promise<
     {
@@ -285,6 +303,8 @@ export interface CourseEnrollmentRepository {
       releasedAt: string | null;
       /** PIN en la cerradura (cargado y no quitado): el resumen de "Mover" dice si se toca. */
       accessLoaded: boolean;
+      /** Con quién la comparte (dúo agendado en conjunto); [] si va solo. */
+      sharedWith: string[];
     }[]
   >;
   setEnrollmentNotes(id: string, notes: string | null): Promise<void>;
@@ -344,7 +364,7 @@ export interface StudentCourseView {
   practiceValidUntil: string | null;
   sessions: { n: number; title: string; startsAt: string | null; endsAt: string | null; status: string }[];
   /** Horas de práctica agendadas (no canceladas), por fecha. */
-  practice: { startsAt: string; endsAt: string; hours: number }[];
+  practice: { startsAt: string; endsAt: string; hours: number; sharedWith: string[] }[];
 }
 
 /** Una inscripción vista desde la ficha del cliente. */

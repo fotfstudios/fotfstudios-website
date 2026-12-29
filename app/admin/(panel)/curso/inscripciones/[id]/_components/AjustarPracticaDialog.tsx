@@ -16,13 +16,15 @@ const OTRO = "__otro__";
  * ya usados) o se escribe uno nuevo con "Otro…"; el form manda UN solo campo `reason`.
  */
 export function AjustarPracticaDialog({
-  enrollmentId,
+  alumnos,
   reasons,
 }: {
-  enrollmentId: string;
+  /** Uno, o los dos del dúo: el ajuste es siempre al saldo de UNA persona. */
+  alumnos: { enrollmentId: string; label: string }[];
   reasons: { id: string; label: string }[];
 }) {
   const [open, setOpen] = useState(false);
+  const [enrollmentId, setEnrollmentId] = useState(alumnos[0].enrollmentId);
   const [direction, setDirection] = useState<"sumar" | "quitar">("sumar");
   const [picked, setPicked] = useState<string>(reasons[0]?.label ?? OTRO);
   const [freeText, setFreeText] = useState("");
@@ -48,7 +50,17 @@ export function AjustarPracticaDialog({
             onDone={close}
             className="flex flex-col gap-4"
           >
-            <input type="hidden" name="enrollmentId" value={enrollmentId} />
+            {alumnos.length > 1 ? (
+              <Choice
+                name="enrollmentId"
+                legend="¿A quién?"
+                options={alumnos.map((a) => ({ value: a.enrollmentId, label: a.label }))}
+                value={enrollmentId}
+                onChange={setEnrollmentId}
+              />
+            ) : (
+              <input type="hidden" name="enrollmentId" value={enrollmentId} />
+            )}
             <input type="hidden" name="reason" value={finalReason} />
             <Choice
               name="direction"

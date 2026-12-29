@@ -22,7 +22,9 @@ import { concessionFromLines, type CarriedConcession } from "@/src/domain/pricin
 import { CUSTOMER_GENERIC_DB_ERROR, customerDbErrorCode } from "@/src/domain/customers/customer-input";
 import type { TaxDocRaw } from "@/src/domain/tax/tax-doc-steps";
 import { snapshotQuote } from "./pricing-snapshot";
+import type { SessionPerson } from "@/src/application/ports/notifications";
 import type { Database, Json } from "./database.types";
+import { PRACTICE_PEOPLE, practicePeople } from "./session-people";
 
 const TZ = "America/Santiago";
 
@@ -1321,13 +1323,17 @@ export class SupabaseAdminRepository {
       customerEmail: string | null;
       phone: string | null;
       whatsappOptIn: boolean;
+      people: SessionPerson[];
     }[]
   > {
     const now = new Date();
     const until = new Date(now.getTime() + windowMinutes * 60_000);
     const { data, error } = await this.db
       .from("reservations")
-      .select("id, access_code, starts_at, customer_name, customer_email, customer_phone, customers(phone, whatsapp_opt_in)")
+      // Literal: el inferidor de PostgREST necesita el string completo.
+      .select(
+        `id, access_code, starts_at, customer_name, customer_email, customer_phone, customers(phone, whatsapp_opt_in), ${PRACTICE_PEOPLE}`,
+      )
       .in("kind", [...DOOR_ACCESS_KINDS])
       .eq("status", "confirmed")
       .not("access_code", "is", null)
@@ -1344,6 +1350,7 @@ export class SupabaseAdminRepository {
       customerEmail: r.customer_email,
       phone: r.customers?.phone ?? r.customer_phone,
       whatsappOptIn: r.customers?.whatsapp_opt_in ?? false,
+      people: practicePeople(r.course_practice_redemptions),
     }));
   }
 

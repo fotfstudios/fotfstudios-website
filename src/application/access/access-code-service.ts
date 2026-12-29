@@ -1,4 +1,6 @@
 import type { NotificationService } from "@/src/application/notifications/notification-service";
+import { sendToEach, sessionRecipients } from "@/src/application/notifications/session-recipients";
+import type { SessionPerson } from "@/src/application/ports/notifications";
 
 /**
  * Ventana de envío. El cron corre cada 5 minutos y el objetivo es "10 minutos
@@ -23,6 +25,8 @@ export interface AccessCodeRepository {
       /** Para el WhatsApp (celular de la ficha y su consentimiento). */
       phone?: string | null;
       whatsappOptIn?: boolean;
+      /** Práctica del curso: quiénes van (dos si practican juntos). Vacío = el contacto de la reserva. */
+      people?: SessionPerson[];
     }[]
   >;
   markAccessSent(reservationId: string): Promise<boolean>;
@@ -56,7 +60,8 @@ export class AccessCodeService {
     let sent = 0;
     let skippedNoEmail = 0;
     for (const r of await this.repo.accessCodesDue(windowMinutes)) {
-      if (!r.customerEmail) {
+      const people = sessionRecipients(r);
+      if (people.length === 0) {
         skippedNoEmail++;
         continue;
       }
@@ -68,15 +73,18 @@ export class AccessCodeService {
       const claimed = await this.repo.markAccessSent(r.id);
       if (!claimed) continue;
       try {
-        await this.notifications.notifyAccessCode({
-          email: r.customerEmail,
-          name: r.customerName,
-          startsAt: r.startsAt,
-          code: r.code,
-          reservationId: r.id,
-          phone: r.phone ?? null,
-          whatsappOptIn: r.whatsappOptIn ?? false,
-        });
+        await sendToEach(people, "[access-codes:send]", r.id, (p) =>
+          this.notifications.notifyAccessCode({
+            email: p.email,
+            name: p.name,
+            startsAt: r.startsAt,
+            code: r.code,
+            reservationId: r.id,
+            phone: p.phone ?? null,
+            whatsappOptIn: p.whatsappOptIn ?? false,
+            ...(p.dedupeSuffix ? { dedupeSuffix: p.dedupeSuffix } : {}),
+          }),
+        );
         sent++;
       } catch (e) {
         console.error("[access-codes:send]", r.id, e);

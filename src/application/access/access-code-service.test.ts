@@ -134,3 +134,18 @@ describe("AccessCodeService.sweep", () => {
     expect(n.notifyAccessCode).not.toHaveBeenCalled();
   });
 });
+
+it("práctica en conjunto: el mismo PIN a los dos, con un solo reclamo", async () => {
+  const people = [
+    { enrollmentId: "a", name: "Ana", email: "ana@e.cl" },
+    { enrollmentId: "b", name: "Benja", email: "benja@e.cl" },
+  ];
+  const repo = fakeRepo({ accessCodesDue: vi.fn().mockResolvedValue([due({ customerName: "Ana y Benja", people })]) });
+  const n = notifier();
+  expect((await new AccessCodeService(repo, n).sweep()).sent).toBe(1);
+  expect(repo.markAccessSent).toHaveBeenCalledTimes(1);
+  expect(n.notifyAccessCode.mock.calls.map(([i]) => [i.email, i.name, i.code, i.dedupeSuffix])).toEqual([
+    ["ana@e.cl", "Ana", "482917", undefined],
+    ["benja@e.cl", "Benja", "482917", ":b"],
+  ]);
+});

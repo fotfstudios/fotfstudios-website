@@ -108,3 +108,18 @@ describe("ReminderService.sweep — prueba del curso", () => {
     expect(notifications.notifyReminder).not.toHaveBeenCalled();
   });
 });
+
+it("dúo: el recordatorio (práctica y clase guiada) llega a los dos", async () => {
+  const people = [
+    { enrollmentId: "a", name: "Ana", email: "ana@e.cl" },
+    { enrollmentId: "b", name: "Benja", email: "benja@e.cl" },
+  ];
+  const { service, notifications } = make([
+    due({ people }),
+    due({ id: "r2", people, course: { n: 1, title: "Intro", instructor: null } }),
+  ]);
+  expect(await service.sweep()).toEqual({ sent: 2, skippedNoEmail: 0 });
+  expect(notifications.notifyReminder).toHaveBeenCalledTimes(2);
+  expect(notifications.notifyReminder).toHaveBeenCalledWith(expect.objectContaining({ email: "benja@e.cl", dedupeSuffix: ":b" }));
+  expect(notifications.notifyCourseSessionReminder).toHaveBeenCalledTimes(2);
+});

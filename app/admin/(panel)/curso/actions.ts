@@ -9,6 +9,8 @@ import { type DayConsoleData, loadDayConsole } from "@/components/admin/day-occu
 import { resolveCourseRefundAmount } from "@/src/domain/course/cancellation-policy";
 import { COURSE_PROGRAM, planProgramSessions } from "@/src/domain/course/program";
 import { PRACTICE_GRANT_MAX, isPracticeAdjustHours, isPracticeHours, signedDelta } from "@/src/domain/course/practice";
+import { audienceEnrollments, joinNames } from "@/src/domain/course/practice-duo";
+import type { PracticeSeatRow } from "@/src/application/ports/course";
 import { adjustPracticeErrorMessage } from "./adjust-practice-error";
 import { decideGiftRedeem, type GiftRedeemDecision } from "./gift-redeem";
 import { GIFT_COURSE_AMOUNT_CLP, giftExpiry, isGiftCode } from "@/src/domain/course/gift";
@@ -100,6 +102,36 @@ async function notifySessions(
 async function practiceLeft(enrollmentId: string) {
   const e = await courseRepository().enrollmentById(enrollmentId);
   return e ? { student: e, left: Math.max(0, e.practiceHoursTotal - e.practiceHoursRedeemed) } : null;
+}
+
+/** Quiénes van a una práctica (en dúo, uno o los dos). Solo para avisar: si falla, no voltea nada. */
+async function practiceSeatsOf(reservationId: string): Promise<PracticeSeatRow[]> {
+  return courseRepository()
+    .practiceSeats(reservationId)
+    .catch((e) => {
+      console.error("[curso:practica:alumnos]", reservationId, e);
+      return [];
+    });
+}
+
+/** Un correo por alumno, con SU saldo; que falle uno no deja al otro sin aviso. */
+async function notifyPracticeSeats(
+  event: "booked" | "released",
+  seats: PracticeSeatRow[],
+  slot: { reservationId: string; startsAt: string; endsAt: string },
+): Promise<void> {
+  for (const s of seats) {
+    const others = seats.filter((o) => o.enrollmentId !== s.enrollmentId).map((o) => o.name);
+    await notificationService()
+      .notifyPractice(event, {
+        name: s.name,
+        email: s.email,
+        ...slot,
+        hoursLeft: s.left,
+        ...(others.length > 0 ? { withName: joinNames(others) } : {}),
+      })
+      .catch((e) => console.error("[curso:practica:email]", slot.reservationId, e));
+  }
 }
 
 /** Resuelve el programa de una inscripción: la ficha habla de inscripciones, la DB de programas. */
@@ -740,6 +772,8 @@ export async function redeemPracticeAction(_prev: ActionResult | null, fd: FormD
     const date = str(fd, "date");
     const startMinute = num(fd, "startMinute");
     const hours = num(fd, "hours");
+    // Dúo: "juntos" o la inscripción de uno solo. Sin el campo, la inscripción de la ficha.
+    const who = str(fd, "who") || enrollmentId;
 
     if (!DATE_RE.test(date)) throw new Error("Fecha inválida.");
     if (!Number.isInteger(startMinute) || startMinute < 0 || startMinute > 1439) throw new Error("Hora inválida.");
@@ -751,26 +785,23 @@ export async function redeemPracticeAction(_prev: ActionResult | null, fd: FormD
     if (!resource) throw new Error("No hay sala configurada.");
     const { startsAt, endsAt } = rangeFor(date, startMinute, hours, resource.timezone);
 
+    const repo = courseRepository();
+    const inscripcion = await repo.enrollmentById(enrollmentId);
+    if (!inscripcion) throw new Error("La inscripción ya no existe.");
+    const programa = inscripcion.orderId ? await repo.enrollmentsByOrder(inscripcion.orderId) : [inscripcion];
+    const van = audienceEnrollments(who, programa.filter((e) => e.status === "pagada").map((e) => e.id));
+    if (!van) throw new Error("Elige para quién es la práctica: solo una inscripción pagada tiene horas.");
+
     let reservationId: string;
     try {
-      reservationId = await courseRepository().redeemPracticeHours(enrollmentId, { startsAt, endsAt, hours });
+      const slot = { startsAt, endsAt, hours };
+      reservationId =
+        van.length > 1 ? await repo.redeemPracticeTogether(van, slot) : await repo.redeemPracticeHours(van[0], slot);
     } catch (e) {
       throw new Error(practiceErrorMessage(e instanceof Error ? e.message : ""));
     }
-    await practiceLeft(enrollmentId)
-      .then((p) =>
-        p
-          ? notificationService().notifyPractice("booked", {
-              name: p.student.studentName,
-              email: p.student.studentEmail,
-              reservationId,
-              startsAt,
-              endsAt,
-              hoursLeft: p.left,
-            })
-          : false,
-      )
-      .catch((e) => console.error("[curso:practica:email]", e));
+    // Después del descuento: `left` ya es el saldo nuevo de cada uno.
+    await notifyPracticeSeats("booked", await practiceSeatsOf(reservationId), { reservationId, startsAt, endsAt });
     revalidatePath(`/admin/curso/inscripciones/${enrollmentId}`);
     revalidatePath("/admin/agenda");
   });
@@ -821,7 +852,7 @@ export async function adjustPracticeHoursAction(_prev: ActionResult | null, fd: 
 function practiceErrorMessage(raw: string): string {
   if (/exclusion|23P01|overlap/i.test(raw)) return "Ese horario ya está tomado.";
   if (/deadlock|40P01/i.test(raw)) return "Ese horario ya está tomado."; // segundo 40P01 seguido
-  if (/practica_sin_saldo/.test(raw)) return "No le quedan horas de práctica suficientes.";
+  if (/practica_sin_saldo/.test(raw)) return "No quedan horas de práctica suficientes.";
   if (/practica_no_elegible/.test(raw)) return "Solo una inscripción pagada tiene horas de práctica.";
   if (/practica_vencida/.test(raw)) return "Ese día queda fuera del plazo de las horas de práctica.";
   return "No se pudo agendar la práctica.";
@@ -863,10 +894,10 @@ export async function movePracticeAction(_prev: ActionResult | null, fd: FormDat
         oldEndsAt: moved.oldEndsAt,
         accessLoaded: moved.accessLoaded,
         // Solo si cambió la duración: el correo dice cómo quedó el saldo.
-        hoursLeft: moved.newHours !== moved.oldHours ? moved.hoursLeft : undefined,
+        hoursLeft: moved.newHours !== moved.oldHours ? moved.seats : undefined,
       })
       .catch((e) => console.error("[curso:practica:mover:aviso]", reservationId, e));
-    revalidatePath(`/admin/curso/inscripciones/${moved.enrollmentId}`);
+    for (const s of moved.seats) revalidatePath(`/admin/curso/inscripciones/${s.enrollmentId}`);
     revalidatePath(`/admin/reservas/${reservationId}`);
     revalidatePath("/admin/agenda");
   });
@@ -882,23 +913,15 @@ export async function releasePracticeAction(_prev: ActionResult | null, fd: Form
     const hour = (await courseRepository().practiceRedemptions(enrollmentId).catch(() => [])).find(
       (r) => r.reservationId === reservationId && !r.releasedAt,
     );
+    const seats = await practiceSeatsOf(reservationId);
     await courseRepository().releasePracticeHours(reservationId);
     if (hour?.startsAt && hour.endsAt) {
       const { startsAt, endsAt } = hour;
-      await practiceLeft(enrollmentId)
-        .then((p) =>
-          p
-            ? notificationService().notifyPractice("released", {
-                name: p.student.studentName,
-                email: p.student.studentEmail,
-                reservationId,
-                startsAt,
-                endsAt,
-                hoursLeft: p.left,
-              })
-            : false,
-        )
-        .catch((e) => console.error("[curso:practica:email]", e));
+      await notifyPracticeSeats(
+        "released",
+        seats.map((s) => ({ ...s, left: s.left + s.hours })),
+        { reservationId, startsAt, endsAt },
+      );
     }
     revalidatePath(`/admin/curso/inscripciones/${enrollmentId}`);
     revalidatePath("/admin/agenda");

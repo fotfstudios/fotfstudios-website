@@ -11,6 +11,7 @@ import { Field, Input, Textarea } from "@/components/admin/ui/Field";
 import { TaxDocsCard } from "@/components/admin/tax-docs/TaxDocsCard";
 import { adminRepository, courseRepository } from "@/src/composition";
 import { courseCancellationPolicy } from "@/src/domain/course/cancellation-policy";
+import { joinNames, shortNames } from "@/src/domain/course/practice-duo";
 import { describeTaxDocs } from "@/src/domain/tax/tax-doc-steps";
 import { hasPermission } from "@/src/domain/auth/permissions";
 import { can, currentClaims } from "@/src/infrastructure/auth/require-admin";
@@ -60,7 +61,16 @@ export default async function InscripcionPage({ params }: { params: Promise<{ id
   const canRecordFolio = hasPermission(await currentClaims(), "reservations.boleta");
   const canGrant = await can("course.billing");
   const taxSteps = describeTaxDocs(taxDocs, { now: new Date().toISOString() });
-  const practicas = await repo.practiceRedemptions(inscripcion.id);
+  // Una sola ficha por programa: los del dúo juntos, por cupo, se entre por quien se entre.
+  // Una inscripción que ya no está viva se ve sola (es historia, no opera).
+  const viva = inscripcion.status === "pagada" || inscripcion.status === "reservada";
+  const alumnos = viva ? compañeros.filter((c) => c.status === inscripcion.status) : [inscripcion];
+  const esDuo = alumnos.length > 1;
+  const nombres = joinNames(alumnos.map((a) => a.studentName));
+  const cortos = shortNames(alumnos.map((a) => a.studentName));
+  const elegibles = alumnos.map((a, i) => ({ enrollmentId: a.id, label: cortos[i] }));
+  const practicas =
+    inscripcion.status === "pagada" ? await Promise.all(alumnos.map((a) => repo.practiceRedemptions(a.id))) : [];
 
   // Qué dicen los términos para ESTA inscripción, hoy. Se calcula en el servidor
   // para que el dueño vea la regla ya resuelta y no tenga que contar días.
@@ -70,15 +80,14 @@ export default async function InscripcionPage({ params }: { params: Promise<{ id
       .map((s) => s.startsAt!)
       .sort()[0] ?? null;
   const politica = courseCancellationPolicy(primeraSesion);
-  const totalPedido = inscripcion.orderAmountClp ?? inscripcion.priceClp;
-  const duo = compañeros.filter((c) => c.id !== inscripcion.id);
   const waDigits = (inscripcion.studentPhone ?? "").replace(/\D/g, "");
+  const totalPedido = inscripcion.orderAmountClp ?? inscripcion.priceClp;
 
   return (
     <>
       <PageHeader
         kicker={`${inscripcion.generationCode} · ${inscripcion.plan === "duo" ? "En dúo" : "Individual"}`}
-        title={inscripcion.studentName}
+        title={nombres}
         action={<StatusPill status={inscripcion.status} />}
       />
 
@@ -86,32 +95,12 @@ export default async function InscripcionPage({ params }: { params: Promise<{ id
         <div className="flex flex-col gap-6">
           <Card title="Datos">
             <dl className="flex flex-col gap-3">
-              <Dato label="Email">
-                <a href={`mailto:${inscripcion.studentEmail}`} className="text-gold hover:text-bone">
-                  {inscripcion.studentEmail}
-                </a>
-                <CopyButton value={inscripcion.studentEmail} label="Copiar email" />
-              </Dato>
-              {inscripcion.studentPhone && (
-                <Dato label="WhatsApp">
-                  <a
-                    href={`https://wa.me/${waDigits}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-gold hover:text-bone"
-                  >
-                    {inscripcion.studentPhone}
-                  </a>
-                </Dato>
-              )}
+              {alumnos.map((al) => (
+                <Contacto key={al.id} alumno={al} conNombre={esDuo} />
+              ))}
               <Dato label="Programa">
                 <span className="font-mono text-bone">{inscripcion.generationCode}</span>
               </Dato>
-              {duo.length > 0 && (
-                <Dato label="Va en dúo con">
-                  <span className="text-bone">{duo.map((d) => d.studentName).join(", ")}</span>
-                </Dato>
-              )}
             </dl>
             {(inscripcion.status === "pagada" || inscripcion.status === "reservada") && (
               <ActionForm
@@ -136,21 +125,30 @@ export default async function InscripcionPage({ params }: { params: Promise<{ id
             enrollmentId={inscripcion.id}
             sessions={sesiones}
             practiceValidUntil={practicaVence}
+            duo={esDuo ? nombres : null}
             canSchedule={inscripcion.status === "pagada" || inscripcion.status === "reservada"}
             tz={resource?.timezone ?? "America/Santiago"}
           />
 
-          <Card title="Notas">
-            <ActionForm action={setEnrollmentNotesAction} success="Notas guardadas." className="flex flex-col gap-4">
-              <input type="hidden" name="enrollmentId" value={inscripcion.id} />
-              <Textarea name="notes" rows={3} maxLength={500} defaultValue={inscripcion.notes ?? ""} />
-              <div>
-                <SubmitButton size="sm" variant="secondary" pendingLabel="Guardando…">
-                  Guardar notas
-                </SubmitButton>
-              </div>
-            </ActionForm>
-          </Card>
+          {alumnos.map((al, i) => (
+            <Card key={al.id} title={esDuo ? `Notas · ${cortos[i]}` : "Notas"}>
+              <ActionForm action={setEnrollmentNotesAction} success="Notas guardadas." className="flex flex-col gap-4">
+                <input type="hidden" name="enrollmentId" value={al.id} />
+                <Textarea
+                  name="notes"
+                  aria-label={`Notas de ${al.studentName}`}
+                  rows={3}
+                  maxLength={500}
+                  defaultValue={al.notes ?? ""}
+                />
+                <div>
+                  <SubmitButton size="sm" variant="secondary" pendingLabel="Guardando…">
+                    Guardar notas
+                  </SubmitButton>
+                </div>
+              </ActionForm>
+            </Card>
+          ))}
 
           <TaxDocsCard
             steps={taxSteps}
@@ -172,20 +170,22 @@ export default async function InscripcionPage({ params }: { params: Promise<{ id
 
           {inscripcion.status === "pagada" && (
             <Practica
-              enrollmentId={inscripcion.id}
-              total={inscripcion.practiceHoursTotal}
-              redeemed={inscripcion.practiceHoursRedeemed}
-              redemptions={practicas}
+              alumnos={alumnos.map((a, i) => ({
+                enrollmentId: a.id,
+                name: a.studentName,
+                email: a.studentEmail,
+                total: a.practiceHoursTotal,
+                redeemed: a.practiceHoursRedeemed,
+                redemptions: practicas[i],
+              }))}
               tz={resource?.timezone ?? "America/Santiago"}
-              studentName={inscripcion.studentName}
-              studentEmail={inscripcion.studentEmail}
               reasons={practiceReasons}
               canGrant={canGrant}
             />
           )}
 
           {(inscripcion.status === "pagada" || inscripcion.status === "reservada") && (
-            <SinDinero enrollmentId={inscripcion.id} studentName={inscripcion.studentName} />
+            <SinDinero alumnos={elegibles} buyerName={(compañeros[0] ?? inscripcion).studentName} />
           )}
 
           {inscripcion.status === "pagada" && (
@@ -222,6 +222,43 @@ export default async function InscripcionPage({ params }: { params: Promise<{ id
           )}
         </aside>
       </div>
+    </>
+  );
+}
+
+/** Email y WhatsApp de un alumno; en dúo, cada bloque dice de quién es. */
+function Contacto({
+  alumno,
+  conNombre,
+}: {
+  alumno: { studentName: string; studentEmail: string; studentPhone: string | null };
+  conNombre: boolean;
+}) {
+  return (
+    <>
+      {conNombre && (
+        <Dato label="Alumno">
+          <span className="text-bone">{alumno.studentName}</span>
+        </Dato>
+      )}
+      <Dato label="Email">
+        <a href={`mailto:${alumno.studentEmail}`} className="text-gold hover:text-bone">
+          {alumno.studentEmail}
+        </a>
+        <CopyButton value={alumno.studentEmail} label="Copiar email" />
+      </Dato>
+      {alumno.studentPhone && (
+        <Dato label="WhatsApp">
+          <a
+            href={`https://wa.me/${alumno.studentPhone.replace(/\D/g, "")}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-gold hover:text-bone"
+          >
+            {alumno.studentPhone}
+          </a>
+        </Dato>
+      )}
     </>
   );
 }
